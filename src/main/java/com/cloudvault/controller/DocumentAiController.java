@@ -3,6 +3,7 @@ package com.cloudvault.controller;
 import com.cloudvault.dto.DocumentAiRequest;
 import com.cloudvault.entity.AiHistory;
 import com.cloudvault.service.AiHistoryService;
+import com.cloudvault.service.FileService;
 import com.cloudvault.service.RagService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,13 +19,16 @@ public class DocumentAiController {
 
     private final RagService ragService;
     private final AiHistoryService aiHistoryService;
+    private final FileService fileService;
 
     public DocumentAiController(
             RagService ragService,
-            AiHistoryService aiHistoryService) {
+            AiHistoryService aiHistoryService,
+            FileService fileService) {
 
         this.ragService = ragService;
         this.aiHistoryService = aiHistoryService;
+        this.fileService = fileService;
     }
 
     @PostMapping(
@@ -65,6 +69,13 @@ public class DocumentAiController {
         }
 
         String username = principal.getName();
+        try {
+            fileService.verifyOwnership(parsedFileId, username);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(Flux.just("Access denied"));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(404).body(Flux.just("File not found"));
+        }
         String action = request.getAction().toUpperCase();
 
         Flux<String> aiStream;
@@ -174,6 +185,7 @@ public class DocumentAiController {
 
             Long parsedFileId =
                     Long.valueOf(fileId);
+            fileService.verifyOwnership(parsedFileId, principal.getName());
 
             List<AiHistory> history =
                     aiHistoryService.getHistory(
@@ -183,6 +195,8 @@ public class DocumentAiController {
 
             return ResponseEntity.ok(history);
 
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).build();
         } catch (NumberFormatException e) {
 
             return ResponseEntity

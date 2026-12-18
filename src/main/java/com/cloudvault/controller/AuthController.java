@@ -5,15 +5,19 @@ import com.cloudvault.repository.UserRepository;
 import com.cloudvault.security.JwtUtils;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+
+    private static final Pattern USERNAME_PATTERN = Pattern.compile("^[a-zA-Z0-9._-]{3,50}$");
 
     @Autowired
     UserRepository userRepository;
@@ -24,8 +28,28 @@ public class AuthController {
     @Autowired
     JwtUtils jwtUtils;
 
+    @Value("${app.auth.allow-registration:true}")
+    private boolean allowRegistration;
+
+    @Value("${app.auth.invite-code:}")
+    private String inviteCode;
+
     @PostMapping("/register")
     public ResponseEntity<?> registerUser(@RequestBody AuthRequest request) {
+        if (!allowRegistration) {
+            return ResponseEntity.status(403).body("Error: Public registration is disabled.");
+        }
+        if (inviteCode != null && !inviteCode.isBlank()) {
+            if (request.getInviteCode() == null || !inviteCode.equals(request.getInviteCode())) {
+                return ResponseEntity.status(403).body("Error: Valid invite code is required.");
+            }
+        }
+        if (request.getUsername() == null || !USERNAME_PATTERN.matcher(request.getUsername()).matches()) {
+            return ResponseEntity.badRequest().body("Error: Username must be 3-50 alphanumeric, '.', '_', or '-' characters.");
+        }
+        if (request.getPassword() == null || request.getPassword().length() < 8 || request.getPassword().length() > 128) {
+            return ResponseEntity.badRequest().body("Error: Password must be between 8 and 128 characters.");
+        }
         if (userRepository.existsByUsername(request.getUsername())) {
             return ResponseEntity.badRequest().body("Error: Username is already taken!");
         }
@@ -42,21 +66,22 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<?> authenticateUser(@RequestBody AuthRequest request) {
-        User user = userRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> new RuntimeException("Error: User not found!"));
-
-        if (encoder.matches(request.getPassword(), user.getPassword())) {
-            String jwt = jwtUtils.generateToken(user.getUsername());
-            return ResponseEntity.ok(Map.of("token", jwt, "username", user.getUsername()));
-        } else {
+        if (request.getUsername() == null || request.getPassword() == null) {
             return ResponseEntity.status(401).body("Error: Invalid credentials");
         }
+        User user = userRepository.findByUsername(request.getUsername()).orElse(null);
+        if (user == null || !encoder.matches(request.getPassword(), user.getPassword())) {
+            return ResponseEntity.status(401).body("Error: Invalid credentials");
+        }
+
+        String jwt = jwtUtils.generateToken(user.getUsername());
+        return ResponseEntity.ok(Map.of("token", jwt, "username", user.getUsername()));
     }
 }
 
-// Simple DTO for request body
 @Data
 class AuthRequest {
     private String username;
     private String password;
+    private String inviteCode;
 }

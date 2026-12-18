@@ -1,131 +1,108 @@
+
 package com.cloudvault.service;
 
 import com.cloudvault.model.AiIndexStatus;
 import com.cloudvault.model.FileMetadata;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.VectorStore;
+import jakarta.annotation.PostConstruct;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 @Service
 public class RagIngestionService {
 
-    private final VectorStore vectorStore;
+    private final JdbcTemplate jdbcTemplate;
     private final FileService fileService;
     private final DocumentExtractionService documentExtractionService;
 
     public RagIngestionService(
-            VectorStore vectorStore,
+            JdbcTemplate jdbcTemplate,
             FileService fileService,
             DocumentExtractionService documentExtractionService) {
-
-        this.vectorStore = vectorStore;
+        this.jdbcTemplate = jdbcTemplate;
         this.fileService = fileService;
         this.documentExtractionService = documentExtractionService;
     }
 
-    public void addText(String text, String fileId, String filename) {
+    @PostConstruct
+    public void initializeSearchTable() {
+        jdbcTemplate.execute("""
+            CREATE TABLE IF NOT EXISTS cloudvault_text_chunks (
+                id BIGSERIAL PRIMARY KEY,
+                file_id VARCHAR(255) NOT NULL,
+                filename TEXT,
+                chunk_index INTEGER NOT NULL,
+                content TEXT NOT NULL,
+                search_vector TSVECTOR GENERATED ALWAYS AS (
+                    to_tsvector('english', content)
+                ) STORED,
+                UNIQUE (file_id, chunk_index)
+            )
+            """);
 
-        Document document = new Document(
-                text,
-                Map.of(
-                        "fileId", fileId,
-                        "filename", filename
-                )
-        );
+        jdbcTemplate.execute("""
+            CREATE INDEX IF NOT EXISTS idx_cloudvault_chunks_search
+            ON cloudvault_text_chunks USING GIN (search_vector)
+            """);
 
-        vectorStore.add(List.of(document));
+        jdbcTemplate.execute("""
+            CREATE INDEX IF NOT EXISTS idx_cloudvault_chunks_file
+            ON cloudvault_text_chunks (file_id)
+            """);
     }
 
-    /**
-     * Index the document only if it has not already been indexed.
-     */
+    public void addText(String text, String fileId, String filename) {
+        jdbcTemplate.update(
+                "DELETE FROM cloudvault_text_chunks WHERE file_id = ?",
+                fileId
+        );
+
+        jdbcTemplate.update("""
+            INSERT INTO cloudvault_text_chunks
+                (file_id, filename, chunk_index, content)
+            VALUES (?, ?, ?, ?)
+            """,
+                fileId, filename, 0, text
+        );
+    }
+
     public synchronized void ensureIndexed(
-            Long fileId,
-            String username) throws Exception {
+            Long fileId, String username) throws Exception {
 
-        FileMetadata metadata =
-                fileService.getFileMetadata(fileId);
+        fileService.verifyOwnership(fileId, username);
+        FileMetadata metadata = fileService.getFileMetadata(fileId);
 
-        AiIndexStatus status =
-                metadata.getAiIndexStatus();
-
-        // Already indexed
-        if (status == AiIndexStatus.READY) {
-            System.out.println(
-                    "AI index already exists for file: " + fileId
-            );
+        if (metadata.getAiIndexStatus() == AiIndexStatus.READY) {
+            System.out.println("AI index already exists for file: " + fileId);
             return;
         }
 
-        System.out.println(
-                "Starting AI indexing for file: " + fileId
-        );
-
-        // Mark as currently indexing
-        fileService.updateAiIndexStatus(
-                fileId,
-                AiIndexStatus.INDEXING
-        );
+        fileService.updateAiIndexStatus(fileId, AiIndexStatus.INDEXING);
 
         try {
-
-            // Actual ingestion
             ingestFile(fileId, username);
 
-            // Successfully indexed
-            fileService.updateAiIndexStatus(
-                    fileId,
-                    AiIndexStatus.READY
-            );
-
-            System.out.println(
-                    "AI indexing completed for file: " + fileId
-            );
+            fileService.updateAiIndexStatus(fileId, AiIndexStatus.READY);
+            System.out.println("AI indexing completed for file: " + fileId);
 
         } catch (Exception e) {
-
-            // Mark failure
-            fileService.updateAiIndexStatus(
-                    fileId,
-                    AiIndexStatus.FAILED
-            );
-
-            System.err.println(
-                    "AI indexing failed for file: " + fileId
-            );
-
+            fileService.updateAiIndexStatus(fileId, AiIndexStatus.FAILED);
+            System.err.println("AI indexing failed for file: " + fileId);
             throw e;
         }
     }
 
-    /**
-     * Actual document ingestion pipeline.
-     */
-    public void ingestFile(
-            Long fileId,
-            String username) throws Exception {
+    public void ingestFile(Long fileId, String username) throws Exception {
 
-        // 1. Get metadata
-        FileMetadata metadata =
-                fileService.getFileMetadata(fileId);
+        FileMetadata metadata = fileService.getFileMetadata(fileId);
 
-        // 2. Download and decrypt file
-        byte[] fileBytes =
-                fileService.downloadFile(
-                        fileId,
-                        username
-                );
+        byte[] fileBytes = fileService.downloadFile(fileId, username);
 
-        // 3. Extract readable text
-        String text =
-                documentExtractionService.extractText(
-                        fileBytes,
-                        metadata.getContentType()
-                );
+        String text = documentExtractionService.extractText(
+                fileBytes,
+                metadata.getContentType()
+        );
 
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException(
@@ -133,73 +110,50 @@ public class RagIngestionService {
             );
         }
 
-        System.out.println(
-                "Extracted text length: " + text.length()
-        );
+        List<String> chunks = createChunks(text, 1500, 200);
 
-        // 4. Create chunks
-        List<Document> documents =
-                createChunks(
-                        text,
-                        fileId.toString(),
-                        metadata.getFileName()
-                );
-
-        if (documents.isEmpty()) {
+        if (chunks.isEmpty()) {
             throw new IllegalArgumentException(
                     "No chunks were created from the document"
             );
         }
 
-        System.out.println(
-                "Created " + documents.size() +
-                        " chunks for file: " + fileId
+        // Remove old chunks so retries do not duplicate indexed content.
+        jdbcTemplate.update(
+                "DELETE FROM cloudvault_text_chunks WHERE file_id = ?",
+                fileId.toString()
         );
 
-        // 5. Generate embeddings + store in PGVector
-        vectorStore.add(documents);
+        for (int i = 0; i < chunks.size(); i++) {
+            jdbcTemplate.update("""
+                INSERT INTO cloudvault_text_chunks
+                    (file_id, filename, chunk_index, content)
+                VALUES (?, ?, ?, ?)
+                """,
+                    fileId.toString(),
+                    metadata.getFileName(),
+                    i,
+                    chunks.get(i)
+            );
+        }
 
-        System.out.println(
-                "Stored embeddings in PGVector for file: "
-                        + fileId
+        System.out.printf(
+                "Stored %d searchable chunks for file %d%n",
+                chunks.size(), fileId
         );
     }
 
-    private List<Document> createChunks(
-            String text,
-            String fileId,
-            String filename) {
+    private List<String> createChunks(
+            String text, int chunkSize, int overlap) {
 
-        List<Document> chunks = new ArrayList<>();
-
-        int chunkSize = 1500;
-        int overlap = 200;
+        java.util.ArrayList<String> chunks = new java.util.ArrayList<>();
 
         int start = 0;
-        int chunkIndex = 0;
 
         while (start < text.length()) {
+            int end = Math.min(start + chunkSize, text.length());
 
-            int end = Math.min(
-                    start + chunkSize,
-                    text.length()
-            );
-
-            String chunkText =
-                    text.substring(start, end);
-
-            chunks.add(
-                    new Document(
-                            chunkText,
-                            Map.of(
-                                    "fileId", fileId,
-                                    "filename", filename,
-                                    "chunkIndex", chunkIndex
-                            )
-                    )
-            );
-
-            chunkIndex++;
+            chunks.add(text.substring(start, end));
 
             if (end == text.length()) {
                 break;

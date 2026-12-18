@@ -41,6 +41,8 @@ public class FileService {
 
     private final int maxInFlightUploadChunks;
     private final int downloadWindowSize;
+    private final long maxFileSizeBytes;
+    private final long maxUserStorageBytes;
     private final ThreadPoolExecutor uploadExecutor;
     private final ThreadPoolExecutor downloadExecutor;
 
@@ -56,7 +58,9 @@ public class FileService {
             @Value("${app.storage.download-workers:4}") int downloadWorkers,
             @Value("${app.storage.queue-capacity:32}") int queueCapacity,
             @Value("${app.storage.max-inflight-upload-chunks:8}") int maxInFlightUploadChunks,
-            @Value("${app.storage.download-window-size:4}") int downloadWindowSize
+            @Value("${app.storage.download-window-size:4}") int downloadWindowSize,
+            @Value("${app.limits.max-file-size-bytes:104857600}") long maxFileSizeBytes,
+            @Value("${app.limits.max-user-storage-bytes:524288000}") long maxUserStorageBytes
     ) {
         this.fileRepository = fileRepository;
         this.userRepository = userRepository;
@@ -66,6 +70,8 @@ public class FileService {
         this.deduplicationService = deduplicationService;
         this.maxInFlightUploadChunks = Math.max(1, maxInFlightUploadChunks);
         this.downloadWindowSize = Math.max(1, downloadWindowSize);
+        this.maxFileSizeBytes = maxFileSizeBytes;
+        this.maxUserStorageBytes = maxUserStorageBytes;
 
         this.uploadExecutor = buildBoundedExecutor("cv-upload-", Math.max(1, uploadWorkers), Math.max(4, queueCapacity));
         this.downloadExecutor = buildBoundedExecutor("cv-download-", Math.max(1, downloadWorkers), Math.max(4, queueCapacity));
@@ -121,11 +127,44 @@ public class FileService {
         return fileRepository.findByOwnerAndTotalChunksIsNotNull(user);
     }
 
+    public void verifyOwnership(Long fileId, String username) {
+        FileMetadata metadata = getFileMetadata(fileId);
+        if (!metadata.getOwner().getUsername().equals(username)) {
+            throw new SecurityException("Access denied: you do not own this file");
+        }
+    }
+
+    public static void validateFileName(String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            throw new IllegalArgumentException("Filename is required");
+        }
+        if (fileName.length() > 255 || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
+            throw new IllegalArgumentException("Invalid filename");
+        }
+        for (int i = 0; i < fileName.length(); i++) {
+            if (fileName.charAt(i) < 32) {
+                throw new IllegalArgumentException("Invalid control character in filename");
+            }
+        }
+    }
+
+    public void checkQuota(User owner, long incomingBytes) {
+        if (incomingBytes <= 0 || incomingBytes > maxFileSizeBytes) {
+            throw new IllegalArgumentException("File size exceeds allowed limit of " + maxFileSizeBytes + " bytes");
+        }
+        long used = fileRepository.sumFileSizeByOwner(owner);
+        if (used + incomingBytes > maxUserStorageBytes) {
+            throw new IllegalStateException("Account storage quota exceeded (" + maxUserStorageBytes + " bytes)");
+        }
+    }
+
     public FileMetadata uploadFile(MultipartFile file, String username) throws Exception {
+        validateFileName(file.getOriginalFilename());
         log.info("Starting Bounded Parallel Upload: {}", file.getOriginalFilename());
 
         User owner = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
+        checkQuota(owner, file.getSize());
 
         String fileKey = encryptionService.generateKey();
 

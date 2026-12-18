@@ -38,6 +38,10 @@ public class FileController {
             FileMetadata metadata = fileService.uploadFile(file, username);
             return ResponseEntity.ok("File uploaded successfully! ID: " + metadata.getId());
 
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(413).body(e.getMessage());
         } catch (Exception e) {
             // FIX: log the real exception so you can see it in Spring Boot console
             log.error("Upload failed", e);

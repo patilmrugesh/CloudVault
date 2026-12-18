@@ -73,6 +73,10 @@ public class ResumableUploadController {
                     "chunkSize",   CHUNK_SIZE_BYTES
             ));
 
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(413).body(e.getMessage());
         } catch (Exception e) {
             log.error("Failed to init upload session", e);
             return ResponseEntity.internalServerError().body(e.getMessage());

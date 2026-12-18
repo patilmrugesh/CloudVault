@@ -34,6 +34,7 @@ public class ResumableUploadService {
     private final UserRepository userRepository;
     private final EncryptionService encryptionService;
     private final DeduplicationService deduplicationService;
+    private final FileService fileService;
 
     public static class ChunkConflictException extends IllegalStateException {
         public ChunkConflictException(String message) {
@@ -44,8 +45,10 @@ public class ResumableUploadService {
     @Transactional
     public UploadSession initSession(String filename, String contentType,
                                      long totalSize, String username) throws Exception {
-        userRepository.findByUsername(username)
+        FileService.validateFileName(filename);
+        User owner = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
+        fileService.checkQuota(owner, totalSize);
 
         int totalChunks = (int) Math.ceil((double) totalSize / CHUNK_SIZE_BYTES);
         if (totalChunks < 1) {
