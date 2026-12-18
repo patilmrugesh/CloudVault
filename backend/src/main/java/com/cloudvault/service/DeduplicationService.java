@@ -36,13 +36,27 @@ public class DeduplicationService {
 
         int updated = chunkHashRepository.incrementReferenceCount(hash);
         if (updated == 0) {
-            String minioKey = "dedup/" + hash;
+            // Generation-specific object key prevents afterCommit deletions of a previous
+            // generation from ever deleting a newly uploaded object with the same hash.
+            String minioKey = "dedup/" + hash + "/" + UUID.randomUUID();
             byte[] encrypted = encryptionService.encrypt(plaintext, dedupEncryptionKey);
             minioService.storeAtKey(encrypted, minioKey);
-            // Atomic upsert handles concurrent writers racing on the same new chunk hash
             chunkHashRepository.upsertIncrement(hash, minioKey);
             log.debug("Stored/upserted chunk at {}", minioKey);
         } else {
+            // Verify physical object exists; if a stale DB row points to a missing object,
+            // heal it using the plaintext we already have in hand.
+            chunkHashRepository.findByChunkHash(hash).ifPresent(record -> {
+                if (!minioService.existsAtKey(record.getMinioObjectKey())) {
+                    try {
+                        byte[] encrypted = encryptionService.encrypt(plaintext, dedupEncryptionKey);
+                        minioService.storeAtKey(encrypted, record.getMinioObjectKey());
+                        log.warn("Self-healed missing MinIO object for hash={} at {}", hash, record.getMinioObjectKey());
+                    } catch (Exception e) {
+                        throw new RuntimeException("Failed to heal missing chunk object " + record.getMinioObjectKey(), e);
+                    }
+                }
+            });
             log.debug("Dedup hit on chunk {} (hash={})", chunkIndex, hash);
         }
 
@@ -55,7 +69,15 @@ public class DeduplicationService {
     }
 
     public byte[] retrieveDecryptedChunkByKey(String minioObjectKey) throws Exception {
-        byte[] encrypted = minioService.getAtKey(minioObjectKey);
+        byte[] encrypted;
+        try {
+            encrypted = minioService.getAtKey(minioObjectKey);
+        } catch (io.minio.errors.ErrorResponseException e) {
+            if ("NoSuchKey".equals(e.errorResponse().code())) {
+                throw new IllegalStateException("Missing encrypted chunk object in storage: " + minioObjectKey, e);
+            }
+            throw e;
+        }
         return encryptionService.decrypt(encrypted, dedupEncryptionKey);
     }
 

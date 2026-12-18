@@ -29,25 +29,32 @@ public class MinioService {
     @Value("${minio.accessKey}") private String accessKey;
     @Value("${minio.secretKey}") private String secretKey;
     @Value("${minio.bucket}")    private String bucket;
+    @Value("${minio.region:}")   private String region;
+    @Value("${minio.auto-create-bucket:true}") private boolean autoCreateBucket;
 
     private MinioClient minioClient;
 
     @PostConstruct
     public void init() throws Exception {
-        minioClient = MinioClient.builder()
+        MinioClient.Builder builder = MinioClient.builder()
                 .endpoint(url)
-                .credentials(accessKey, secretKey)
-                .build();
+                .credentials(accessKey, secretKey);
+        if (region != null && !region.isBlank()) {
+            builder.region(region);
+        }
+        minioClient = builder.build();
 
-        boolean exists = minioClient.bucketExists(
-                BucketExistsArgs.builder().bucket(bucket).build());
+        if (autoCreateBucket) {
+            boolean exists = minioClient.bucketExists(
+                    BucketExistsArgs.builder().bucket(bucket).build());
 
-        if (!exists) {
-            log.warn("Bucket '{}' not found — creating it now.", bucket);
-            minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucket).build());
+            if (!exists) {
+                log.warn("Bucket '{}' not found — creating it now.", bucket);
+                minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucket).build());
+            }
         }
 
-        log.info("MinioService initialised. Endpoint={} Bucket={}", url, bucket);
+        log.info("MinioService initialised. Endpoint={} Bucket={} autoCreateBucket={}", url, bucket, autoCreateBucket);
     }
 
     // ── Original chunk-addressed API (unchanged) ──────────────────────────────
@@ -114,5 +121,29 @@ public class MinioService {
             }
             log.warn("Tried to delete non-existent key={}, ignoring", objectKey);
         }
+    }
+
+    public boolean existsAtKey(String objectKey) {
+        try {
+            minioClient.statObject(
+                    StatObjectArgs.builder()
+                            .bucket(bucket)
+                            .object(objectKey)
+                            .build()
+            );
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public long getObjectSize(String objectKey) throws Exception {
+        StatObjectResponse stat = minioClient.statObject(
+                StatObjectArgs.builder()
+                        .bucket(bucket)
+                        .object(objectKey)
+                        .build()
+        );
+        return stat.size();
     }
 }
