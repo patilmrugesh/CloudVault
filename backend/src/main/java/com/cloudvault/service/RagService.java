@@ -1,9 +1,10 @@
 package com.cloudvault.service;
 
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.SearchRequest;
-import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
@@ -11,62 +12,71 @@ import java.util.List;
 
 @Service
 public class RagService {
-
-    private final VectorStore vectorStore;
+    private final JdbcTemplate jdbcTemplate;
     private final ChatModel chatModel;
     private final RagIngestionService ragIngestionService;
+    private final FileService fileService;
+    private final boolean aiEnabled;
 
     public RagService(
-            VectorStore vectorStore,
-            ChatModel chatModel,
-            RagIngestionService ragIngestionService) {
+            JdbcTemplate jdbcTemplate,
+            @Autowired(required = false) @Qualifier("deepSeekChatModel") ChatModel chatModel,
+            RagIngestionService ragIngestionService,
+            FileService fileService,
+            @Value("${app.ai.enabled:false}") boolean aiEnabled) {
 
-        this.vectorStore = vectorStore;
+        this.jdbcTemplate = jdbcTemplate;
         this.chatModel = chatModel;
         this.ragIngestionService = ragIngestionService;
+        this.fileService = fileService;
+        this.aiEnabled = aiEnabled;
     }
 
-    private String retrieveContext(
-            String fileId,
-            String question) {
+    private List<String> retrieveOrderedChunks(String fileId, int limit) {
+        String sql = """
+                SELECT content
+                FROM cloudvault_text_chunks
+                WHERE file_id = ?
+                ORDER BY chunk_index ASC
+                LIMIT ?
+                """;
+        return jdbcTemplate.query(
+                sql,
+                (rs, rowNum) -> rs.getString("content"),
+                fileId,
+                limit
+        );
+    }
 
-        List<Document> documents =
-                vectorStore.similaritySearch(
-                        SearchRequest.builder()
-                                .query(question)
-                                .topK(4)
-                                .filterExpression(
-                                        "fileId == '" + fileId + "'"
-                                )
-                                .build()
-                );
+    private String retrieveContext(String fileId, String question) {
+
+        String sql = """
+        SELECT content
+        FROM cloudvault_text_chunks
+        WHERE file_id = ?
+          AND search_vector @@ plainto_tsquery('english', ?)
+        ORDER BY ts_rank(
+            search_vector,
+            plainto_tsquery('english', ?)
+        ) DESC
+        LIMIT 4
+        """;
+
+        List<String> chunks = jdbcTemplate.query(
+                sql,
+                (rs, rowNum) -> rs.getString("content"),
+                fileId,
+                question,
+                question
+        );
 
         System.out.println("========== RAG RETRIEVAL ==========");
         System.out.println("File ID: " + fileId);
-        System.out.println(
-                "Retrieved chunks: " + documents.size()
-        );
-
-        for (Document doc : documents) {
-            System.out.println(
-                    "Chunk metadata: " + doc.getMetadata()
-            );
-
-            System.out.println(
-                    "Chunk text length: "
-                            + doc.getText().length()
-            );
-
-            System.out.println("----------------------------------");
-        }
-
+        System.out.println("Retrieved chunks: " + chunks.size());
         System.out.println("===================================");
 
-        return documents.stream()
-                .map(Document::getText)
-                .reduce("", (a, b) -> a + "\n\n" + b);
+        return String.join("\n\n", chunks);
     }
-
 
     // =========================================================
     // STREAMING QUESTION
@@ -78,10 +88,15 @@ public class RagService {
             String username) {
 
         try {
+            if (!aiEnabled || chatModel == null) {
+                return Flux.just("AI features are disabled on this server.");
+            }
+            Long parsedId = Long.valueOf(fileId);
+            fileService.verifyOwnership(parsedId, username);
 
             // Index document only if necessary
             ragIngestionService.ensureIndexed(
-                    Long.valueOf(fileId),
+                    parsedId,
                     username
             );
 
@@ -156,18 +171,19 @@ public class RagService {
             String username) {
 
         try {
+            if (!aiEnabled || chatModel == null) {
+                return Flux.just("AI features are disabled on this server.");
+            }
+            Long parsedId = Long.valueOf(fileId);
+            fileService.verifyOwnership(parsedId, username);
 
             // Index document only if necessary
             ragIngestionService.ensureIndexed(
-                    Long.valueOf(fileId),
+                    parsedId,
                     username
             );
 
-            String context =
-                    retrieveContext(
-                            fileId,
-                            "Provide the main topics, important facts, events, people, dates and key information from this document."
-                    );
+            String context = String.join("\n\n", retrieveOrderedChunks(fileId, 6));
 
             if (context.isBlank()) {
 
@@ -232,18 +248,19 @@ public class RagService {
             String username) {
 
         try {
+            if (!aiEnabled || chatModel == null) {
+                return Flux.just("AI features are disabled on this server.");
+            }
+            Long parsedId = Long.valueOf(fileId);
+            fileService.verifyOwnership(parsedId, username);
 
             // Index document only if necessary
             ragIngestionService.ensureIndexed(
-                    Long.valueOf(fileId),
+                    parsedId,
                     username
             );
 
-            String context =
-                    retrieveContext(
-                            fileId,
-                            "Extract all important information from this document and organize it into detailed notes."
-                    );
+            String context = String.join("\n\n", retrieveOrderedChunks(fileId, 6));
 
             if (context.isBlank()) {
 
