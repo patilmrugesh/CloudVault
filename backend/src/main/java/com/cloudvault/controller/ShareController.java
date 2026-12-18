@@ -9,7 +9,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
+import java.io.IOException;
 import java.security.Principal;
 import java.util.Map;
 
@@ -97,16 +99,14 @@ public class ShareController {
      * - For highly sensitive cases, upgrade to POST with a JSON body
      */
     @GetMapping("/{token}")
-    public ResponseEntity<?> downloadViaShareLink(
+    public ResponseEntity<StreamingResponseBody> downloadViaShareLink(
             @PathVariable String token,
             @RequestParam(required = false) String password) {
 
         try {
             // Validates token, expiry, revocation, and password
             FileMetadata file = shareService.resolveToken(token, password);
-
-            byte[] data = fileService.downloadFile(file.getId(),
-                    file.getOwner().getUsername());
+            FileService.DownloadPlan plan = fileService.prepareShareDownload(file);
 
             MediaType mediaType;
             try {
@@ -115,19 +115,33 @@ public class ShareController {
                 mediaType = MediaType.APPLICATION_OCTET_STREAM;
             }
 
-            return ResponseEntity.ok()
+            StreamingResponseBody stream = outputStream -> {
+                try {
+                    fileService.streamChunks(plan.chunks(), outputStream);
+                } catch (IOException ioe) {
+                    log.warn("Client disconnected or I/O error while streaming share fileId={}: {}", file.getId(), ioe.getMessage());
+                    throw ioe;
+                } catch (Exception e) {
+                    log.error("Streaming error after headers committed for share fileId={}", file.getId(), e);
+                    throw new IOException("Share streaming failed for fileId=" + file.getId(), e);
+                }
+            };
+
+            ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
                     .contentType(mediaType)
                     .header(HttpHeaders.CONTENT_DISPOSITION,
-                            "attachment; filename=\"" + file.getFileName() + "\"")
-                    .contentLength(data.length)
-                    .body(data);
+                            "attachment; filename=\"" + file.getFileName() + "\"");
+            if (file.getFileSize() != null && file.getFileSize() > 0) {
+                builder.contentLength(file.getFileSize());
+            }
+            return builder.body(stream);
 
         } catch (SecurityException e) {
             // Expired / revoked / wrong password
-            return ResponseEntity.status(403).body(e.getMessage());
+            return ResponseEntity.status(403).build();
         } catch (Exception e) {
             log.error("Share download failed for token={}", token, e);
-            return ResponseEntity.internalServerError().body(e.getMessage());
+            return ResponseEntity.internalServerError().build();
         }
     }
 }
