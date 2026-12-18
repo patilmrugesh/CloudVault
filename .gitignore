@@ -1,0 +1,13 @@
+.DS_Store
+benchmarks/results/**/raw_trials.csv
+.env
+benchmarks/results/**/raw_trials.csv
+.env.*
+benchmarks/results/**/raw_trials.csv
+!.env.example
+benchmarks/results/**/raw_trials.csv
+target/
+benchmarks/results/**/raw_trials.csv
+# benchmarks/results/ (large raw CSVs excluded below)
+benchmarks/results/**/raw_trials.csv
+!.env.cloud.example
