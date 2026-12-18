@@ -1,0 +1,104 @@
+{
+  "smoke_test": {
+    "passed": true,
+    "upload": 200,
+    "list": 200,
+    "download": 200,
+    "share_download": 200,
+    "share_revoke": 200,
+    "share_after_revoke": 403,
+    "delete_after_share": 200
+  },
+  "container_oom_killed_and_running": "false true",
+  "jvm_opts": "-Xmx192m -Xms128m -XX:MaxMetaspaceSize=112m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError",
+  "workloads": {
+    "resumable_unique_10mib_1u_512m": {
+      "total_measured_trials": 10,
+      "upload_success_count": 10,
+      "download_success_count": 10,
+      "error_count": 0,
+      "unique_errors": [],
+      "upload_p50_ms": 382.351,
+      "upload_p95_ms": 480.611,
+      "upload_p99_ms": 482.881,
+      "upload_mean_mib_s": 26.124,
+      "download_p50_ms": 114.349,
+      "download_p95_ms": 149.424,
+      "download_p99_ms": 158.222,
+      "download_mean_mib_s": 89.261,
+      "sha256_all_matched": true,
+      "resources": {
+        "samples": 4,
+        "peak_container_mem_mib": 434.9,
+        "peak_jvm_heap_mib": 172.34,
+        "peak_cpu_pct": 165.12
+      }
+    },
+    "resumable_unique_10mib_3u_512m": {
+      "total_measured_trials": 30,
+      "upload_success_count": 30,
+      "download_success_count": 30,
+      "error_count": 0,
+      "unique_errors": [],
+      "upload_p50_ms": 607.801,
+      "upload_p95_ms": 733.508,
+      "upload_p99_ms": 751.051,
+      "upload_mean_mib_s": 16.724,
+      "download_p50_ms": 168.668,
+      "download_p95_ms": 298.998,
+      "download_p99_ms": 317.002,
+      "download_mean_mib_s": 60.117,
+      "sha256_all_matched": true,
+      "resources": {
+        "samples": 6,
+        "peak_container_mem_mib": 460.6,
+        "peak_jvm_heap_mib": 178.5,
+        "peak_cpu_pct": 309.42
+      }
+    },
+    "resumable_unique_50mib_1u_512m": {
+      "total_measured_trials": 5,
+      "upload_success_count": 5,
+      "download_success_count": 5,
+      "error_count": 0,
+      "unique_errors": [],
+      "upload_p50_ms": 1171.818,
+      "upload_p95_ms": 2216.268,
+      "upload_p99_ms": 2342.634,
+      "upload_mean_mib_s": 37.131,
+      "download_p50_ms": 388.58,
+      "download_p95_ms": 411.35,
+      "download_p99_ms": 411.506,
+      "download_mean_mib_s": 128.946,
+      "sha256_all_matched": true,
+      "resources": {
+        "samples": 7,
+        "peak_container_mem_mib": 473.6,
+        "peak_jvm_heap_mib": 160.08,
+        "peak_cpu_pct": 240.03
+      }
+    },
+    "resumable_unique_50mib_3u_512m": {
+      "total_measured_trials": 15,
+      "upload_success_count": 15,
+      "download_success_count": 15,
+      "error_count": 0,
+      "unique_errors": [],
+      "upload_p50_ms": 3412.367,
+      "upload_p95_ms": 4102.516,
+      "upload_p99_ms": 4269.985,
+      "upload_mean_mib_s": 15.115,
+      "download_p50_ms": 510.555,
+      "download_p95_ms": 1042.122,
+      "download_p99_ms": 1067.92,
+      "download_mean_mib_s": 89.877,
+      "sha256_all_matched": true,
+      "resources": {
+        "samples": 19,
+        "peak_container_mem_mib": 470.0,
+        "peak_jvm_heap_mib": 188.39,
+        "peak_cpu_pct": 339.98
+      }
+    }
+  }
+}

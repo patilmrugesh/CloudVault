@@ -1,0 +1,30 @@
+{
+  "download_only_10mib": {
+    "status": 200,
+    "download_ms": 237.583,
+    "download_mib_s": 42.091,
+    "sha256_match": true,
+    "idle_container_mem": "354MiB / 7.75GiB",
+    "sql_statements": 11,
+    "resources": {
+      "samples": 1,
+      "peak_container_mem_mib": 369.3,
+      "peak_jvm_heap_mib": 139.14,
+      "peak_cpu_pct": 0.61
+    }
+  },
+  "download_only_50mib": {
+    "status": 200,
+    "download_ms": 911.397,
+    "download_mib_s": 54.861,
+    "sha256_match": true,
+    "idle_container_mem": "339MiB / 7.75GiB",
+    "sql_statements": 51,
+    "resources": {
+      "samples": 1,
+      "peak_container_mem_mib": 585.0,
+      "peak_jvm_heap_mib": 352.83,
+      "peak_cpu_pct": 0.23
+    }
+  }
+}

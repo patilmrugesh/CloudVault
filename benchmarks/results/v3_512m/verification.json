@@ -1,0 +1,91 @@
+{
+  "security_and_smoke": {
+    "health": {
+      "status": 200,
+      "body": {
+        "status": "UP"
+      }
+    },
+    "unauth_files_list": 403,
+    "unauth_ai_ask": 403,
+    "unauth_rag_test": 403,
+    "bad_register": 400,
+    "bad_login": 401,
+    "ai_disabled_response": {
+      "status": 200,
+      "body": "AI features are disabled on this server."
+    },
+    "cross_user_download": 403,
+    "cross_user_delete": 403,
+    "cross_user_ai_history": 403,
+    "physical_minio_objects_before_dup": 12,
+    "physical_minio_objects_after_dup": 12,
+    "dedup_physical_objects_added": 0,
+    "share_download_ok": true,
+    "delete_after_share_status": 200,
+    "share_after_delete_status": 500,
+    "second_file_intact_after_first_deleted": true,
+    "second_file_delete_status": 200
+  },
+  "client_disconnect_recovery": {
+    "post_disconnect_download_status": 200,
+    "sha256_match": true
+  },
+  "workloads_512m_0_5cpu": {
+    "resumable_10mib_1u": {
+      "total_measured_trials": 5,
+      "upload_success_count": 5,
+      "download_success_count": 5,
+      "error_count": 0,
+      "unique_errors": [],
+      "upload_p50_ms": 1158.185,
+      "upload_p95_ms": 1186.001,
+      "upload_p99_ms": 1186.199,
+      "upload_mean_mib_s": 10.261,
+      "download_p50_ms": 314.001,
+      "download_p95_ms": 571.699,
+      "download_p99_ms": 611.541,
+      "download_mean_mib_s": 27.842,
+      "sha256_all_matched": true
+    },
+    "resumable_10mib_3u": {
+      "total_measured_trials": 15,
+      "upload_success_count": 15,
+      "download_success_count": 15,
+      "error_count": 0,
+      "unique_errors": [],
+      "upload_p50_ms": 3028.949,
+      "upload_p95_ms": 3453.113,
+      "upload_p99_ms": 3621.119,
+      "upload_mean_mib_s": 3.296,
+      "download_p50_ms": 1005.476,
+      "download_p95_ms": 1988.651,
+      "download_p99_ms": 2325.269,
+      "download_mean_mib_s": 10.604,
+      "sha256_all_matched": true
+    },
+    "resumable_50mib_1u": {
+      "total_measured_trials": 3,
+      "upload_success_count": 3,
+      "download_success_count": 3,
+      "error_count": 0,
+      "unique_errors": [],
+      "upload_p50_ms": 6185.664,
+      "upload_p95_ms": 6279.504,
+      "upload_p99_ms": 6287.846,
+      "upload_mean_mib_s": 9.732,
+      "download_p50_ms": 1091.324,
+      "download_p95_ms": 2551.103,
+      "download_p99_ms": 2680.861,
+      "download_mean_mib_s": 42.645,
+      "sha256_all_matched": true
+    }
+  },
+  "resources": {
+    "samples": 28,
+    "peak_container_mem_mib": 465.6,
+    "peak_jvm_heap_mib": 184.4,
+    "peak_cpu_pct": 54.94
+  },
+  "container_oom_killed_and_running": "false true"
+}
