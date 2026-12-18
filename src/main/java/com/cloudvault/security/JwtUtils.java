@@ -2,20 +2,29 @@ package com.cloudvault.security;
 
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Component
 public class JwtUtils {
 
-    // In a real production app, this would be in application.properties or an Environment Variable
-    private static final String SECRET_KEY_STRING = "CloudVaultSuperSecretKeyForEncryptionDistributedStorageProject2024";
-    private final SecretKey key = Keys.hmacShaKeyFor(SECRET_KEY_STRING.getBytes());
+    @Value("${app.jwt.secret}")
+    private String jwtSecret;
+
+    private SecretKey key;
 
     // Token valid for 24 hours
     private final int jwtExpirationMs = 86400000;
+
+    @PostConstruct
+    public void init() {
+        this.key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+    }
 
     public String generateToken(String username) {
         return Jwts.builder()
