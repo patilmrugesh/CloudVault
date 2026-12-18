@@ -298,19 +298,24 @@ export const DocumentAiModal: React.FC<
         isOpen &&
         file?.id
     ) {
-      /*
-       * Reset UI for the new document.
-       */
-      setActiveView('SUMMARY');
-      setQuestion('');
-      setError(null);
-      setCopied(false);
-      setSelectedHistoryId(null);
+      const fileId = file.id;
+      const timer = setTimeout(() => {
+        /*
+         * Reset UI for the new document.
+         */
+        setActiveView('SUMMARY');
+        setQuestion('');
+        setError(null);
+        setCopied(false);
+        setSelectedHistoryId(null);
 
-      /*
-       * Load persistent history.
-       */
-      loadHistory(file.id);
+        /*
+         * Load persistent history.
+         */
+        loadHistory(fileId);
+      }, 0);
+
+      return () => clearTimeout(timer);
     }
   }, [
     isOpen,
