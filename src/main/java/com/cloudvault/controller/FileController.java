@@ -10,7 +10,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
+import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
 
@@ -44,24 +46,14 @@ public class FileController {
     }
 
     @GetMapping("/download/{id}")
-    public ResponseEntity<?> downloadFile(
+    public ResponseEntity<StreamingResponseBody> downloadFile(
             @PathVariable Long id,
             Principal principal) {
 
         try {
             String username = principal.getName();
-
-            // FIX: snapshot the filename/contentType BEFORE the byte[] fetch,
-            //      so if getFileMetadata() is called again after downloadFile()
-            //      it doesn't do a second DB hit unnecessarily.
-            FileMetadata metadata = fileService.getFileMetadata(id);
-
-            // Security: check ownership before doing any work
-            if (!metadata.getOwner().getUsername().equals(username)) {
-                return ResponseEntity.status(403).body("Access denied");
-            }
-
-            byte[] fileData = fileService.downloadFile(id, username);
+            FileService.DownloadPlan plan = fileService.prepareDownload(id, username);
+            FileMetadata metadata = plan.metadata();
 
             String contentType = metadata.getContentType();
             MediaType mediaType;
@@ -73,23 +65,35 @@ public class FileController {
                 mediaType = MediaType.APPLICATION_OCTET_STREAM;
             }
 
-            return ResponseEntity.ok()
+            StreamingResponseBody stream = outputStream -> {
+                try {
+                    fileService.streamChunks(plan.chunks(), outputStream);
+                } catch (IOException ioe) {
+                    log.warn("Client disconnected or I/O error while streaming fileId={}: {}", id, ioe.getMessage());
+                    throw ioe;
+                } catch (Exception e) {
+                    log.error("Streaming error after headers committed for fileId={}", id, e);
+                    throw new IOException("Streaming failed for fileId=" + id, e);
+                }
+            };
+
+            ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
                     .contentType(mediaType)
                     .header(
                             HttpHeaders.CONTENT_DISPOSITION,
                             "attachment; filename=\"" + metadata.getFileName() + "\""
-                    )
-                    .contentLength(fileData.length)
-                    .body(fileData);
+                    );
+            if (metadata.getFileSize() != null && metadata.getFileSize() > 0) {
+                builder.contentLength(metadata.getFileSize());
+            }
+            return builder.body(stream);
 
         } catch (SecurityException e) {
-            return ResponseEntity.status(403).body("Access denied");
+            return ResponseEntity.status(403).build();
 
         } catch (Exception e) {
-            // FIX: log the REAL exception — this is what tells you what's actually wrong
             log.error("Download failed for fileId={}", id, e);
-            // FIX: return the message in body so the frontend can show it
-            return ResponseEntity.internalServerError().body(e.getMessage());
+            return ResponseEntity.internalServerError().build();
         }
     }
 
