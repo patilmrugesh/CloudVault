@@ -55,7 +55,7 @@ public class UploadSession {
      * Example: "0,1,3" means chunks 0, 1, and 3 are done; chunk 2 still missing.
      */
     @Builder.Default
-    @Column(nullable = false, length = 4096)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String uploadedChunks = "";
 
     @Column(nullable = false)
