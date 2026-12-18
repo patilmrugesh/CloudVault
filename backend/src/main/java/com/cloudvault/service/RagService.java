@@ -2,34 +2,56 @@ package com.cloudvault.service;
 
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
+import java.time.Duration;
 import java.util.List;
 
 @Service
 public class RagService {
+    private static final int MAX_CONTEXT_CHARS = 8000;
+    private static final Duration STREAM_TIMEOUT = Duration.ofSeconds(45);
+
     private final JdbcTemplate jdbcTemplate;
     private final ChatModel chatModel;
     private final RagIngestionService ragIngestionService;
     private final FileService fileService;
     private final boolean aiEnabled;
+    private final String apiKey;
 
     public RagService(
             JdbcTemplate jdbcTemplate,
-            @Autowired(required = false) @Qualifier("deepSeekChatModel") ChatModel chatModel,
+            @Autowired(required = false) ChatModel chatModel,
             RagIngestionService ragIngestionService,
             FileService fileService,
-            @Value("${app.ai.enabled:false}") boolean aiEnabled) {
+            @Value("${app.ai.enabled:false}") boolean aiEnabled,
+            @Value("${spring.ai.openai.api-key:disabled}") String apiKey) {
 
         this.jdbcTemplate = jdbcTemplate;
         this.chatModel = chatModel;
         this.ragIngestionService = ragIngestionService;
         this.fileService = fileService;
         this.aiEnabled = aiEnabled;
+        this.apiKey = apiKey;
+    }
+
+    private boolean isAiReady() {
+        return aiEnabled && chatModel != null && apiKey != null && !apiKey.isBlank() && !"disabled".equals(apiKey);
+    }
+
+    private String boundContext(String context) {
+        if (context == null) return "";
+        return context.length() <= MAX_CONTEXT_CHARS ? context : context.substring(0, MAX_CONTEXT_CHARS);
+    }
+
+    private Flux<String> streamWithGuards(String prompt) {
+        return chatModel.stream(prompt)
+                .filter(text -> text != null && !text.isEmpty())
+                .timeout(STREAM_TIMEOUT)
+                .onErrorResume(err -> Flux.just("AI service is temporarily unavailable or rate-limited. Core file storage remains operational."));
     }
 
     private List<String> retrieveOrderedChunks(String fileId, int limit) {
@@ -88,8 +110,8 @@ public class RagService {
             String username) {
 
         try {
-            if (!aiEnabled || chatModel == null) {
-                return Flux.just("AI features are disabled on this server.");
+            if (!isAiReady()) {
+                return Flux.just("AI features are currently disabled or unconfigured.");
             }
             Long parsedId = Long.valueOf(fileId);
             fileService.verifyOwnership(parsedId, username);
@@ -100,11 +122,12 @@ public class RagService {
                     username
             );
 
-            String context =
+            String context = boundContext(
                     retrieveContext(
                             fileId,
                             question
-                    );
+                    )
+            );
 
             if (context.isBlank()) {
 
@@ -150,10 +173,7 @@ public class RagService {
             /*
              * chatModel.stream(prompt) already returns Flux<String>
              */
-            return chatModel.stream(prompt)
-                    .filter(text ->
-                            text != null && !text.isEmpty()
-                    );
+            return streamWithGuards(prompt);
 
         } catch (Exception e) {
 
@@ -171,8 +191,8 @@ public class RagService {
             String username) {
 
         try {
-            if (!aiEnabled || chatModel == null) {
-                return Flux.just("AI features are disabled on this server.");
+            if (!isAiReady()) {
+                return Flux.just("AI features are currently disabled or unconfigured.");
             }
             Long parsedId = Long.valueOf(fileId);
             fileService.verifyOwnership(parsedId, username);
@@ -183,7 +203,7 @@ public class RagService {
                     username
             );
 
-            String context = String.join("\n\n", retrieveOrderedChunks(fileId, 6));
+            String context = boundContext(String.join("\n\n", retrieveOrderedChunks(fileId, 6)));
 
             if (context.isBlank()) {
 
@@ -227,10 +247,7 @@ public class RagService {
                     "======================================="
             );
 
-            return chatModel.stream(prompt)
-                    .filter(text ->
-                            text != null && !text.isEmpty()
-                    );
+            return streamWithGuards(prompt);
 
         } catch (Exception e) {
 
@@ -248,8 +265,8 @@ public class RagService {
             String username) {
 
         try {
-            if (!aiEnabled || chatModel == null) {
-                return Flux.just("AI features are disabled on this server.");
+            if (!isAiReady()) {
+                return Flux.just("AI features are currently disabled or unconfigured.");
             }
             Long parsedId = Long.valueOf(fileId);
             fileService.verifyOwnership(parsedId, username);
@@ -260,7 +277,7 @@ public class RagService {
                     username
             );
 
-            String context = String.join("\n\n", retrieveOrderedChunks(fileId, 6));
+            String context = boundContext(String.join("\n\n", retrieveOrderedChunks(fileId, 6)));
 
             if (context.isBlank()) {
 
@@ -309,10 +326,7 @@ public class RagService {
                     "====================================="
             );
 
-            return chatModel.stream(prompt)
-                    .filter(text ->
-                            text != null && !text.isEmpty()
-                    );
+            return streamWithGuards(prompt);
 
         } catch (Exception e) {
 

@@ -25,8 +25,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 class StorageIntegrationTest {
 
-    @MockitoBean(name = "deepSeekChatModel")
-    private ChatModel deepSeekChatModel;
+    @MockitoBean
+    private ChatModel chatModel;
 
     @Autowired private FileService fileService;
     @Autowired private DeduplicationService deduplicationService;

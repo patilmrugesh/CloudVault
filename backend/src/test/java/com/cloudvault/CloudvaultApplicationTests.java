@@ -11,8 +11,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @ActiveProfiles("test")
 class CloudvaultApplicationTests {
 
-	@MockitoBean(name = "deepSeekChatModel")
-	private ChatModel deepSeekChatModel;
+	@MockitoBean
+	private ChatModel chatModel;
 
 	@MockitoBean
 	private MinioService minioService;

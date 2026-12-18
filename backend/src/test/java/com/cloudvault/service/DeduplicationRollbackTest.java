@@ -25,8 +25,8 @@ import static org.mockito.Mockito.doThrow;
 @ActiveProfiles("test")
 class DeduplicationRollbackTest {
 
-    @MockitoBean(name = "deepSeekChatModel")
-    private ChatModel deepSeekChatModel;
+    @MockitoBean
+    private ChatModel chatModel;
 
     @MockitoBean
     private MinioService minioService;

@@ -26,7 +26,7 @@ class RagServiceTest {
                 .thenReturn(List.of("CloudVault uses AES-256-GCM encryption."));
         when(chatModel.stream(anyString())).thenReturn(Flux.just("AES-256-GCM", " is used."));
 
-        RagService ragService = new RagService(jdbcTemplate, chatModel, ingestionService, fileService, true);
+        RagService ragService = new RagService(jdbcTemplate, chatModel, ingestionService, fileService, true, "test-key");
         List<String> tokens = ragService.askStream("1", "What encryption?", "alice").collectList().block();
 
         assertEquals(List.of("AES-256-GCM", " is used."), tokens);
@@ -37,7 +37,7 @@ class RagServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void summarizeStreamUsesOrderedChunksAndDisabledModeSkipsLlm() throws Exception {
+    void summarizeStreamUsesOrderedChunksAndGracefullyHandlesErrors() throws Exception {
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
         ChatModel chatModel = mock(ChatModel.class);
         RagIngestionService ingestionService = mock(RagIngestionService.class);
@@ -47,11 +47,15 @@ class RagServiceTest {
                 .thenReturn(List.of("Chunk 0 intro.", "Chunk 1 details."));
         when(chatModel.stream(anyString())).thenReturn(Flux.just("Summary."));
 
-        RagService enabled = new RagService(jdbcTemplate, chatModel, ingestionService, fileService, true);
+        RagService enabled = new RagService(jdbcTemplate, chatModel, ingestionService, fileService, true, "test-key");
         assertEquals(List.of("Summary."), enabled.summarizeStream("1", "alice").collectList().block());
 
-        RagService disabled = new RagService(jdbcTemplate, null, ingestionService, fileService, false);
-        assertEquals(List.of("AI features are disabled on this server."),
+        when(chatModel.stream(anyString())).thenReturn(Flux.error(new RuntimeException("429 quota exceeded")));
+        assertEquals(List.of("AI service is temporarily unavailable or rate-limited. Core file storage remains operational."),
+                enabled.summarizeStream("1", "alice").collectList().block());
+
+        RagService disabled = new RagService(jdbcTemplate, null, ingestionService, fileService, false, "disabled");
+        assertEquals(List.of("AI features are currently disabled or unconfigured."),
                 disabled.summarizeStream("1", "alice").collectList().block());
     }
 }
