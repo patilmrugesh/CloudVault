@@ -20,7 +20,7 @@ public class FileMetadata {
 
     @Builder.Default
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "varchar(255) default 'NOT_INDEXED'")
     private AiIndexStatus aiIndexStatus = AiIndexStatus.NOT_INDEXED;
 
     @Id

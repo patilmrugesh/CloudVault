@@ -109,7 +109,11 @@ public class ResumableUploadController {
                     "chunkIndex", chunkIndex
             ));
 
-        } catch (IllegalStateException e) {
+        } catch (ResumableUploadService.ChunkConflictException e) {
+            return ResponseEntity.status(409).body(e.getMessage());
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
+        } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
             log.error("Chunk upload failed sessionId={} index={}", sessionId, chunkIndex, e);
@@ -128,6 +132,8 @@ public class ResumableUploadController {
             ResumableUploadService.UploadSessionStatus status =
                     resumableUploadService.getStatus(sessionId, principal.getName());
             return ResponseEntity.ok(status);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
         } catch (Exception e) {
             log.error("Status check failed sessionId={}", sessionId, e);
             return ResponseEntity.internalServerError().body(e.getMessage());
@@ -148,6 +154,8 @@ public class ResumableUploadController {
                     "filename", file.getFileName(),
                     "message",  "Upload complete"
             ));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
         } catch (IllegalStateException e) {
             // Missing chunks — tell the client exactly what went wrong
             return ResponseEntity.badRequest().body(e.getMessage());

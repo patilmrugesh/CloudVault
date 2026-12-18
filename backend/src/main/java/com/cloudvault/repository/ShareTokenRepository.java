@@ -1,5 +1,6 @@
 package com.cloudvault.repository;
 
+import com.cloudvault.model.FileMetadata;
 import com.cloudvault.model.ShareToken;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -13,4 +14,6 @@ public interface ShareTokenRepository extends JpaRepository<ShareToken, Long> {
 
     /** Used by the cleanup scheduler to delete expired tokens */
     List<ShareToken> findAllByExpiresAtBefore(Instant cutoff);
+
+    void deleteByFile(FileMetadata file);
 }

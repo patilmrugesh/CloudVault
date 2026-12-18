@@ -7,4 +7,6 @@ import java.util.List;
 
 public interface FileRepository extends JpaRepository<FileMetadata, Long> {
     List<FileMetadata> findByOwner(User owner);
+
+    List<FileMetadata> findByOwnerAndTotalChunksIsNotNull(User owner);
 }
