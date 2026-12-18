@@ -66,8 +66,8 @@ type ActiveView =
 const AI_TIMEOUT_MS =
     5 * 60 * 1000;
 
-const AI_ENDPOINT =
-    'http://localhost:8080/api/ai/documents';
+const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/+$/, '');
+const AI_ENDPOINT = `${API_ORIGIN}/api/ai/documents`;
 
 export const DocumentAiModal: React.FC<
     DocumentAiModalProps
