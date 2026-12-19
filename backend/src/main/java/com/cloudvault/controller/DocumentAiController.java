@@ -78,6 +78,21 @@ public class DocumentAiController {
         }
         String action = request.getAction().toUpperCase();
 
+        // Reuse existing completed SUMMARY / DETAILED_NOTES unless explicit regeneration is requested.
+        if (!request.isRegenerate() && ("SUMMARY".equals(action) || "DETAILED_NOTES".equals(action))) {
+            var cached = aiHistoryService.findLatestByAction(parsedFileId, username, action);
+            if (cached.isPresent()) {
+                String cachedText = cached.get().getResponse();
+                if (cachedText != null && !cachedText.isBlank()
+                        && !cachedText.equals(RagService.AI_FALLBACK_MESSAGE)
+                        && !cachedText.equals(RagService.AI_RATE_LIMIT_MESSAGE)
+                        && !cachedText.contains(RagService.TRUNCATION_NOTICE.trim())
+                        && !cachedText.startsWith("AI features are currently disabled")) {
+                    return ResponseEntity.ok(Flux.just(cachedText));
+                }
+            }
+        }
+
         Flux<String> aiStream;
 
         switch (action) {
@@ -153,6 +168,7 @@ public class DocumentAiController {
 
                             if (!finalResponse.isBlank()
                                     && !finalResponse.equals(RagService.AI_FALLBACK_MESSAGE)
+                                    && !finalResponse.equals(RagService.AI_RATE_LIMIT_MESSAGE)
                                     && !finalResponse.startsWith("AI features are currently disabled")) {
 
                                 aiHistoryService.save(

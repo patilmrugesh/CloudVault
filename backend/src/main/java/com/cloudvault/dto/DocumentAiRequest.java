@@ -8,4 +8,6 @@ public class DocumentAiRequest {
     private String action;
 
     private String question;
+
+    private boolean regenerate = false;
 }

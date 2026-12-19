@@ -5,6 +5,7 @@ import com.cloudvault.repository.AiHistoryRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class AiHistoryService {
@@ -43,5 +44,14 @@ public class AiHistoryService {
                         fileId,
                         username
                 );
+    }
+
+    public Optional<AiHistory> findLatestByAction(
+            Long fileId,
+            String username,
+            String action) {
+        return repository.findFirstByFileIdAndUsernameAndActionOrderByCreatedAtDesc(
+                fileId, username, action
+        );
     }
 }
