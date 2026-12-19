@@ -23,6 +23,14 @@ public class FileMetadata {
     @Column(nullable = false, columnDefinition = "varchar(255) default 'NOT_INDEXED'")
     private AiIndexStatus aiIndexStatus = AiIndexStatus.NOT_INDEXED;
 
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean aiPrivateMode = true;
+
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean piiRedactionEnabled = true;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

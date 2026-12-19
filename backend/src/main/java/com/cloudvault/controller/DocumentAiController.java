@@ -2,9 +2,12 @@ package com.cloudvault.controller;
 
 import com.cloudvault.dto.DocumentAiRequest;
 import com.cloudvault.entity.AiHistory;
+import com.cloudvault.service.AiConsentService;
 import com.cloudvault.service.AiHistoryService;
+import com.cloudvault.service.AiPrivacyException;
 import com.cloudvault.service.FileService;
 import com.cloudvault.service.RagService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,15 +23,25 @@ public class DocumentAiController {
     private final RagService ragService;
     private final AiHistoryService aiHistoryService;
     private final FileService fileService;
+    private final AiConsentService aiConsentService;
 
+    public record PrivacyUpdateRequest(
+            Boolean aiPrivateMode,
+            Boolean piiRedactionEnabled,
+            Boolean grantConsent
+    ) {}
+
+    @Autowired
     public DocumentAiController(
             RagService ragService,
             AiHistoryService aiHistoryService,
-            FileService fileService) {
+            FileService fileService,
+            @Autowired(required = false) AiConsentService aiConsentService) {
 
         this.ragService = ragService;
         this.aiHistoryService = aiHistoryService;
         this.fileService = fileService;
+        this.aiConsentService = aiConsentService;
     }
 
     @PostMapping(
@@ -71,6 +84,11 @@ public class DocumentAiController {
         String username = principal.getName();
         try {
             fileService.verifyOwnership(parsedFileId, username);
+            if (aiConsentService != null) {
+                aiConsentService.requireAiAuthorized(parsedFileId, username);
+            }
+        } catch (AiPrivacyException e) {
+            return ResponseEntity.status(403).body(Flux.just(e.getCode() + ": " + e.getMessage()));
         } catch (SecurityException e) {
             return ResponseEntity.status(403).body(Flux.just("Access denied"));
         } catch (RuntimeException e) {
@@ -216,10 +234,52 @@ public class DocumentAiController {
         } catch (SecurityException e) {
             return ResponseEntity.status(403).build();
         } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
 
-            return ResponseEntity
-                    .badRequest()
-                    .build();
+    @GetMapping("/{fileId}/privacy")
+    public ResponseEntity<?> getPrivacySettings(
+            @PathVariable String fileId,
+            Principal principal) {
+        if (principal == null) {
+            return ResponseEntity.status(401).build();
+        }
+        try {
+            Long parsedFileId = Long.valueOf(fileId);
+            return ResponseEntity.ok(aiConsentService.getPrivacyStatus(parsedFileId, principal.getName()));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body("Access denied");
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().body("Invalid file ID");
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(404).body("File not found");
+        }
+    }
+
+    @PutMapping("/{fileId}/privacy")
+    public ResponseEntity<?> updatePrivacySettings(
+            @PathVariable String fileId,
+            @RequestBody PrivacyUpdateRequest request,
+            Principal principal) {
+        if (principal == null) {
+            return ResponseEntity.status(401).build();
+        }
+        try {
+            Long parsedFileId = Long.valueOf(fileId);
+            return ResponseEntity.ok(aiConsentService.updatePrivacySettings(
+                    parsedFileId,
+                    principal.getName(),
+                    request.aiPrivateMode(),
+                    request.piiRedactionEnabled(),
+                    request.grantConsent()
+            ));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body("Access denied");
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().body("Invalid file ID");
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(404).body("File not found");
         }
     }
 }
