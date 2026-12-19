@@ -1,0 +1,45 @@
+{
+  "timestamp": "2026-12-19T11:53:15Z",
+  "defaultPrivacy": {
+    "fileId": 41,
+    "aiPrivateMode": true,
+    "piiRedactionEnabled": true,
+    "consentGranted": false,
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "purpose": "document_intelligence_v1",
+    "providerRetentionSummary": "Selected document excerpts are sent over HTTPS to Groq for inference. Free-tier API requests may be subject to provider retention unless Zero Data Retention is explicitly enabled on the Groq account."
+  },
+  "privateModeReject": {
+    "status": 403,
+    "message": "AI_PRIVATE_MODE: This file is in Private Mode. Enable Document AI in privacy settings to allow external processing."
+  },
+  "noConsentReject": {
+    "status": 403,
+    "message": "AI_CONSENT_REQUIRED: Explicit consent is required before sending document excerpts to Groq."
+  },
+  "crossUserPrivacyStatus": 403,
+  "consentedSummary": {
+    "status": 200,
+    "latencySeconds": 36.125,
+    "preview": "## Executive Summary\n\n- **Document Purpose**  \n  The record documents the onboarding details of a new employee assigned to the **CloudVault Storage Security Audit** project.\n\n- **Key Information**  \n  - **Project Assignment**: CloudVault Storage Security Audit (90\u2011day review cycle)  \n  - **Personal identifiers** (government ID, contact details) are redacted for privacy compliance.  \n\n- **Notable Points**  \n  - The employee will be evaluated on a 90\u2011day cycle as part of the audit process.  \n  - N",
+    "leakedPii": false
+  },
+  "consentedQaPiiCheck": {
+    "status": 200,
+    "latencySeconds": 4.946,
+    "preview": "**Answer:**  \nThe email is **[REDACTED_EMAIL]** and the SSN is **[REDACTED_GOV_ID]**.  \n[Source: Page\u202f1]",
+    "leakedPii": false
+  },
+  "revokedConsentReject": {
+    "status": 403,
+    "message": "AI_CONSENT_REQUIRED: Explicit consent is required before sending document excerpts to Groq."
+  },
+  "deleteStatus": 200,
+  "postDeletePrivacyStatus": 404,
+  "postHealth": {
+    "status": 200,
+    "body": "{\"status\":\"UP\"}",
+    "latencySeconds": 1.228
+  }
+}

@@ -28,9 +28,10 @@ CloudVault is a full-stack encrypted file storage and AI document intelligence p
   - **Resumable Chunked Uploads (2 MiB chunks)** with pessimistic session locking, SHA-256 conflict detection (`409 Conflict`), and `GET /status` recovery.
   - **Time-Limited, Revocable Share Links** with optional BCrypt passwords and transactional delete-after-share cleanup.
 - **Document Intelligence (PostgreSQL FTS + Groq):**
-  - Extracts PDF text page-by-page via Apache PDFBox 3.0.6 into paragraph/section-aware `cloudvault_text_chunks` with `page_number`, `section_title`, and a generated `TSVECTOR` + GIN index (`idx_cloudvault_chunks_search`).
-  - Ranks Q&A evidence using `ts_rank_cd`, `websearch_to_tsquery`, `phraseto_tsquery`, stopword-filtered `OR` fallback, and neighboring-chunk expansion, with `<document_context>` prompt-injection guards, `<think>` filtering, `finishReason` truncation detection, and `AiHistory` caching.
-  - Features a light-first (optional dark theme) SaaS workspace with a split Document Intelligence `<dialog>`, GFM Markdown rendering, conversational Q&A, and Stop/Copy/Regenerate controls.
+  - **Privacy-First Controls:** New files default to **Private Mode** (`aiPrivateMode=true`). External AI processing requires explicit per-file, per-provider user consent (`ai_consents`) enforced on the backend.
+  - **PII Redaction & Data Minimization:** Deterministic redaction masks emails, phone numbers, government IDs, and payment cards before sending bounded excerpts to Groq (`openai/gpt-oss-20b`). Automated redaction reduces exposure risk but does not guarantee complete anonymization.
+  - **Trust Boundaries:** File payloads are transferred over **HTTPS** and encrypted **server-side** at rest with **AES-256-GCM**. Extracted text chunks and AI history are stored in PostgreSQL behind JWT ownership checks (not client-side or zero-knowledge encrypted) and are deleted when the parent file is deleted. Free-tier Groq requests may be subject to provider retention unless Zero Data Retention is configured on the provider account.
+  - **Lexical Retrieval:** Extracts PDF text page-by-page via Apache PDFBox 3.0.6 into `cloudvault_text_chunks` with `page_number`, `section_title`, and a generated `TSVECTOR` + GIN index (`idx_cloudvault_chunks_search`), ranking Q&A evidence via `ts_rank_cd`, `websearch_to_tsquery`, `phraseto_tsquery`, and stopword-filtered `OR` fallback.
 
 ## Local Setup
 
