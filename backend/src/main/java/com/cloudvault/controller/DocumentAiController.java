@@ -151,7 +151,9 @@ public class DocumentAiController {
                             String finalResponse =
                                     completeResponse.toString();
 
-                            if (!finalResponse.isBlank()) {
+                            if (!finalResponse.isBlank()
+                                    && !finalResponse.equals(RagService.AI_FALLBACK_MESSAGE)
+                                    && !finalResponse.startsWith("AI features are currently disabled")) {
 
                                 aiHistoryService.save(
                                         parsedFileId,

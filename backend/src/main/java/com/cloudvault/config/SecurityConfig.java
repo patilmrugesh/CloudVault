@@ -23,6 +23,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.web.filter.CorsFilter;
 
+import java.util.EnumSet;
 import java.util.List;
 
 @Configuration
@@ -34,6 +35,7 @@ public class SecurityConfig {
         FilterRegistrationBean<CorsFilter> bean =
                 new FilterRegistrationBean<>(new CorsFilter(corsConfigurationSource()));
         bean.setOrder(Ordered.HIGHEST_PRECEDENCE); // ✅ runs before everything else
+        bean.setDispatcherTypes(EnumSet.allOf(DispatcherType.class));
         return bean;
     }
 

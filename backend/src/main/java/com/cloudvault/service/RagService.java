@@ -1,5 +1,6 @@
 package com.cloudvault.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,6 +11,7 @@ import reactor.core.publisher.Flux;
 import java.time.Duration;
 import java.util.List;
 
+@Slf4j
 @Service
 public class RagService {
     private static final int MAX_CONTEXT_CHARS = 8000;
@@ -47,11 +49,17 @@ public class RagService {
         return context.length() <= MAX_CONTEXT_CHARS ? context : context.substring(0, MAX_CONTEXT_CHARS);
     }
 
+    public static final String AI_FALLBACK_MESSAGE =
+            "AI service is temporarily unavailable or rate-limited. Core file storage remains operational.";
+
     private Flux<String> streamWithGuards(String prompt) {
         return chatModel.stream(prompt)
                 .filter(text -> text != null && !text.isEmpty())
                 .timeout(STREAM_TIMEOUT)
-                .onErrorResume(err -> Flux.just("AI service is temporarily unavailable or rate-limited. Core file storage remains operational."));
+                .onErrorResume(err -> {
+                    log.error("AI stream failed: {}: {}", err.getClass().getSimpleName(), err.getMessage());
+                    return Flux.just(AI_FALLBACK_MESSAGE);
+                });
     }
 
     private List<String> retrieveOrderedChunks(String fileId, int limit) {
