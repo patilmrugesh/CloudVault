@@ -13,4 +13,6 @@ export interface FileMetadata {
   savedBytes?: number;
   aiPrivateMode?: boolean;
   piiRedactionEnabled?: boolean;
+  aiSupported?: boolean;
+  previewCategory?: 'IMAGE' | 'PDF' | 'TEXT' | 'VIDEO' | 'AUDIO' | 'UNSUPPORTED';
 }

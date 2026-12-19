@@ -20,6 +20,7 @@ import {
   HardDrive,
   Clock,
   Lock,
+  Eye,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { IconButton } from '../components/ui/IconButton';
@@ -31,7 +32,9 @@ import { Badge } from '../components/ui/Badge';
 import { FileIcon } from '../components/FileIcon';
 import { ShareModal } from '../components/ShareModal';
 import { DocumentAiModal } from '../components/DocumentAiModal';
+import { FilePreviewModal } from '../components/FilePreviewModal';
 import { formatBytes, formatDate, truncateFileName } from '../utils/formatters';
+import { isFileAiSupported } from '../utils/fileCapabilities';
 
 type SortField = 'name' | 'size' | 'date';
 type SortOrder = 'asc' | 'desc';
@@ -69,6 +72,8 @@ export const Dashboard: React.FC = () => {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [aiTargetFile, setAiTargetFile] = useState<FileMetadata | null>(null);
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+  const [previewTargetFile, setPreviewTargetFile] = useState<FileMetadata | null>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
   // Delete dialogs
   const [singleDeleteTarget, setSingleDeleteTarget] = useState<FileMetadata | null>(null);
@@ -357,6 +362,11 @@ export const Dashboard: React.FC = () => {
     setIsAiModalOpen(true);
   };
 
+  const openPreview = (file: FileMetadata) => {
+    setPreviewTargetFile(file);
+    setIsPreviewOpen(true);
+  };
+
   return (
     <div
       className="space-y-6 relative"
@@ -588,25 +598,39 @@ export const Dashboard: React.FC = () => {
                 <div className="flex items-center gap-2.5 min-w-0">
                   <FileIcon fileName={file.fileName} size={18} />
                   <div className="min-w-0">
-                    <p
-                      className="text-xs font-medium text-[var(--cv-text)] truncate"
+                    <button
+                      type="button"
+                      onClick={() => openPreview(file)}
+                      className="text-xs font-medium text-[var(--cv-text)] hover:text-[var(--cv-accent-text)] truncate block text-left max-w-full"
                       title={file.fileName}
                     >
                       {file.fileName}
-                    </p>
+                    </button>
                     <p className="text-[11px] text-[var(--cv-text-muted)]">
                       {formatBytes(file.fileSize)}
                     </p>
                   </div>
                 </div>
-                <IconButton
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Analyze ${file.fileName}`}
-                  title="Open Document Intelligence"
-                  icon={<Sparkles className="w-3.5 h-3.5 text-[var(--cv-accent-text)]" />}
-                  onClick={() => openAiWorkspace(file)}
-                />
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <IconButton
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Preview ${file.fileName}`}
+                    title="Preview file"
+                    icon={<Eye className="w-3.5 h-3.5" />}
+                    onClick={() => openPreview(file)}
+                  />
+                  {isFileAiSupported(file) && (
+                    <IconButton
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Analyze ${file.fileName}`}
+                      title="Open Document Intelligence"
+                      icon={<Sparkles className="w-3.5 h-3.5 text-[var(--cv-accent-text)]" />}
+                      onClick={() => openAiWorkspace(file)}
+                    />
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -691,6 +715,7 @@ export const Dashboard: React.FC = () => {
               return (
                 <div
                   key={file.id}
+                  onDoubleClick={() => openPreview(file)}
                   className={`rounded-xl bg-[var(--cv-surface)] border p-4 flex flex-col justify-between gap-4 transition-colors ${
                     isSelected
                       ? 'border-[var(--cv-accent)] bg-[var(--cv-accent-soft)]'
@@ -701,12 +726,14 @@ export const Dashboard: React.FC = () => {
                     <div className="flex items-center gap-3 min-w-0">
                       <FileIcon fileName={file.fileName} size={22} />
                       <div className="min-w-0">
-                        <p
-                          className="text-sm font-medium text-[var(--cv-text)] truncate"
+                        <button
+                          type="button"
+                          onClick={() => openPreview(file)}
+                          className="text-sm font-medium text-[var(--cv-text)] hover:text-[var(--cv-accent-text)] truncate block text-left max-w-full"
                           title={file.fileName}
                         >
                           {file.fileName}
-                        </p>
+                        </button>
                         <p className="text-xs text-[var(--cv-text-muted)] mt-0.5">
                           {formatBytes(file.fileSize)} • {formatDate(file.uploadDate)}
                         </p>
@@ -720,14 +747,26 @@ export const Dashboard: React.FC = () => {
                   </div>
 
                   <div className="flex items-center justify-between pt-3 border-t border-[var(--cv-border)]">
-                    <button
-                      type="button"
-                      onClick={() => openAiWorkspace(file)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--cv-accent-text)] bg-[var(--cv-accent-soft)] hover:opacity-85 transition-opacity"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Analyze</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openPreview(file)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--cv-text-secondary)] hover:text-[var(--cv-text)] bg-[var(--cv-surface-subtle)] transition-colors"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Preview</span>
+                      </button>
+                      {isFileAiSupported(file) && (
+                        <button
+                          type="button"
+                          onClick={() => openAiWorkspace(file)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--cv-accent-text)] bg-[var(--cv-accent-soft)] hover:opacity-85 transition-opacity"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Analyze</span>
+                        </button>
+                      )}
+                    </div>
 
                     <div className="flex items-center gap-1">
                       <IconButton
@@ -786,6 +825,7 @@ export const Dashboard: React.FC = () => {
                     return (
                       <tr
                         key={file.id}
+                        onDoubleClick={() => openPreview(file)}
                         className={`transition-colors ${
                           isSelected
                             ? 'bg-[var(--cv-accent-soft)]'
@@ -805,12 +845,14 @@ export const Dashboard: React.FC = () => {
                             <FileIcon fileName={file.fileName} size={18} />
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 min-w-0">
-                                <span
-                                  className="font-medium text-[var(--cv-text)] block truncate max-w-[150px] sm:max-w-xs md:max-w-md"
+                                <button
+                                  type="button"
+                                  onClick={() => openPreview(file)}
+                                  className="font-medium text-[var(--cv-text)] hover:text-[var(--cv-accent-text)] block truncate text-left max-w-[150px] sm:max-w-xs md:max-w-md transition-colors"
                                   title={file.fileName}
                                 >
                                   {file.fileName}
-                                </span>
+                                </button>
                                 {file.aiPrivateMode !== false && (
                                   <span title="Private Mode (external AI disabled)" className="text-[var(--cv-text-muted)] shrink-0">
                                     <Lock className="w-3 h-3" aria-label="Private mode" />
@@ -834,16 +876,26 @@ export const Dashboard: React.FC = () => {
 
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1 justify-end">
-                            <button
-                              type="button"
-                              onClick={() => openAiWorkspace(file)}
-                              aria-label={`Open Document Intelligence for ${file.fileName}`}
-                              title="Open Document Intelligence"
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--cv-accent-text)] bg-[var(--cv-accent-soft)] hover:opacity-85 transition-opacity"
-                            >
-                              <Sparkles className="w-3.5 h-3.5" />
-                              <span className="hidden lg:inline">Analyze</span>
-                            </button>
+                            <IconButton
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Preview ${file.fileName}`}
+                              title="Preview file"
+                              icon={<Eye className="w-4 h-4" />}
+                              onClick={() => openPreview(file)}
+                            />
+                            {isFileAiSupported(file) && (
+                              <button
+                                type="button"
+                                onClick={() => openAiWorkspace(file)}
+                                aria-label={`Open Document Intelligence for ${file.fileName}`}
+                                title="Open Document Intelligence"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--cv-accent-text)] bg-[var(--cv-accent-soft)] hover:opacity-85 transition-opacity"
+                              >
+                                <Sparkles className="w-3.5 h-3.5" />
+                                <span className="hidden lg:inline">Analyze</span>
+                              </button>
+                            )}
 
                             <IconButton
                               variant="ghost"
@@ -892,6 +944,20 @@ export const Dashboard: React.FC = () => {
         isOpen={isAiModalOpen}
         onClose={() => setIsAiModalOpen(false)}
         file={aiTargetFile}
+      />
+
+      <FilePreviewModal
+        isOpen={isPreviewOpen}
+        onClose={() => setIsPreviewOpen(false)}
+        file={previewTargetFile}
+        files={filteredFiles}
+        onSelectFile={(f) => setPreviewTargetFile(f)}
+        onDownload={handleDownload}
+        onShare={(f) => {
+          setShareTargetFile(f);
+          setIsShareModalOpen(true);
+        }}
+        onAnalyze={openAiWorkspace}
       />
 
       <ConfirmDialog

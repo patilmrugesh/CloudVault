@@ -26,6 +26,7 @@ import { useToast } from '../context/useToast';
 import type { FileMetadata } from '../types';
 import type { AiAction } from '../services/ai';
 import { formatBytes, formatDate, truncateFileName } from '../utils/formatters';
+import { isFileAiSupported } from '../utils/fileCapabilities';
 
 interface DocumentAiModalProps {
   isOpen: boolean;
@@ -489,6 +490,7 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
 
   useEffect(() => {
     if (!isOpen || !file) return;
+    if (!isFileAiSupported(file)) return;
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -821,7 +823,22 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
 
         {/* Right Content Area */}
         <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--cv-surface)]">
-          {isPrivacyLoading ? (
+          {!isFileAiSupported(file) ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center max-w-md mx-auto space-y-3">
+              <div className="w-11 h-11 rounded-xl bg-[var(--cv-surface-subtle)] border border-[var(--cv-border)] flex items-center justify-center text-[var(--cv-text-muted)]">
+                <FileText className="w-5 h-5" />
+              </div>
+              <h2 className="text-base font-semibold text-[var(--cv-text)]">
+                AI analysis not available
+              </h2>
+              <p className="text-sm text-[var(--cv-text-secondary)] leading-relaxed">
+                AI analysis is not currently available for this file type. You can still preview, download and share this file.
+              </p>
+              <Button variant="secondary" size="sm" onClick={handleClose}>
+                Close
+              </Button>
+            </div>
+          ) : isPrivacyLoading ? (
             <div className="flex-1 flex items-center justify-center p-8 text-sm text-[var(--cv-text-secondary)]">
               Checking document privacy settings...
             </div>
