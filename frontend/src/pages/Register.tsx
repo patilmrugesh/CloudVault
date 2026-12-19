@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
-import { Shield, Lock, User as UserIcon, UserPlus, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Shield, Lock, User as UserIcon, UserPlus, Eye, EyeOff, AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 
 export const Register: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -26,8 +27,8 @@ export const Register: React.FC = () => {
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters long.');
       return;
     }
 
@@ -39,6 +40,7 @@ export const Register: React.FC = () => {
       await api.post('/auth/register', {
         username: username.trim(),
         password,
+        ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}),
       });
       setSuccess('Account created successfully! Redirecting to sign in...');
       setTimeout(() => navigate('/login'), 1500);
@@ -120,7 +122,7 @@ export const Register: React.FC = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Create a strong password"
-              helperText="Minimum 6 characters"
+              helperText="Minimum 8 characters"
               leftIcon={<Lock className="w-4 h-4" />}
               rightIcon={
                 <button
@@ -132,6 +134,18 @@ export const Register: React.FC = () => {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               }
+            />
+
+            <Input
+              label="Invite Code"
+              id="register-invite-code"
+              type="text"
+              autoComplete="off"
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+              placeholder="Enter invite code (if required)"
+              helperText="Required when invite-only registration is enabled"
+              leftIcon={<KeyRound className="w-4 h-4" />}
             />
 
             <Button
