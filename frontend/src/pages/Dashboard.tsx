@@ -19,6 +19,7 @@ import {
   LayoutGrid,
   HardDrive,
   Clock,
+  Lock,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { IconButton } from '../components/ui/IconButton';
@@ -803,12 +804,19 @@ export const Dashboard: React.FC = () => {
                           <div className="flex items-center gap-3 min-w-0">
                             <FileIcon fileName={file.fileName} size={18} />
                             <div className="min-w-0">
-                              <span
-                                className="font-medium text-[var(--cv-text)] block truncate max-w-[160px] sm:max-w-xs md:max-w-md"
-                                title={file.fileName}
-                              >
-                                {file.fileName}
-                              </span>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className="font-medium text-[var(--cv-text)] block truncate max-w-[150px] sm:max-w-xs md:max-w-md"
+                                  title={file.fileName}
+                                >
+                                  {file.fileName}
+                                </span>
+                                {file.aiPrivateMode !== false && (
+                                  <span title="Private Mode (external AI disabled)" className="text-[var(--cv-text-muted)] shrink-0">
+                                    <Lock className="w-3 h-3" aria-label="Private mode" />
+                                  </span>
+                                )}
+                              </div>
                               <span className="text-xs text-[var(--cv-text-muted)] sm:hidden">
                                 {formatBytes(file.fileSize)}
                               </span>

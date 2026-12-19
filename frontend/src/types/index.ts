@@ -11,4 +11,6 @@ export interface FileMetadata {
   totalChunks: number;
   uploadDate: string;
   savedBytes?: number;
+  aiPrivateMode?: boolean;
+  piiRedactionEnabled?: boolean;
 }
