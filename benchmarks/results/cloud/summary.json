@@ -1,0 +1,84 @@
+{
+  "security": {
+    "unauth_list": 403,
+    "unauth_ai": 403,
+    "unauth_rag": 403,
+    "bad_invite_register": 403,
+    "bad_login": 401,
+    "cross_user_dl": 403,
+    "cross_user_del": 403
+  },
+  "storage_and_share": {
+    "upload_status": 200,
+    "list_status": 200,
+    "download_ok": true,
+    "share_download_ok": true,
+    "share_revoke_status": 200,
+    "share_after_revoke": 403,
+    "delete_after_share": 200,
+    "recovery_status_chunks": [
+      0
+    ],
+    "dedup_3mib_upload_ms": 4097.3,
+    "dedup_second_file_intact": true,
+    "dedup_cleanup_ok": true
+  },
+  "benchmarks": {
+    "cloud_resumable_1mib_1u": {
+      "trials": 3,
+      "errors": 0,
+      "unique_errors": [],
+      "upload_ms_mean": 3163.4,
+      "upload_ms_median": 2531.6,
+      "upload_ms_min_max": [
+        2283.7,
+        4674.9
+      ],
+      "upload_mib_s_mean": 0.349,
+      "download_ms_mean": 1518.0,
+      "download_ms_median": 898.9,
+      "download_ms_min_max": [
+        771.9,
+        2883.0
+      ],
+      "download_mib_s_mean": 0.918,
+      "sha256_all_matched": true
+    },
+    "cloud_resumable_10mib_1u": {
+      "trials": 3,
+      "errors": 0,
+      "unique_errors": [],
+      "upload_ms_mean": 12022.3,
+      "upload_ms_median": 12159.5,
+      "upload_ms_min_max": [
+        11230.5,
+        12676.8
+      ],
+      "upload_mib_s_mean": 0.834,
+      "download_ms_mean": 4201.1,
+      "download_ms_median": 2624.8,
+      "download_ms_min_max": [
+        2036.5,
+        7942.1
+      ],
+      "download_mib_s_mean": 3.326,
+      "sha256_all_matched": true
+    },
+    "cloud_resumable_50mib_1u": {
+      "trials": 1,
+      "errors": 1,
+      "unique_errors": [
+        "chunk_14_failed status=502 body="
+      ],
+      "upload_ms_mean": null,
+      "upload_ms_median": null,
+      "upload_ms_min_max": null,
+      "upload_mib_s_mean": null,
+      "download_ms_mean": null,
+      "download_ms_median": null,
+      "download_ms_min_max": null,
+      "download_mib_s_mean": null,
+      "sha256_all_matched": false
+    }
+  }
+}

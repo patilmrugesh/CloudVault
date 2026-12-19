@@ -1,0 +1,39 @@
+{
+  "health_before": 200,
+  "register": [
+    200,
+    200
+  ],
+  "pdf_upload_download_sha256": true,
+  "duplicate_upload_status": 200,
+  "cross_user_dl_del": [
+    403,
+    403
+  ],
+  "ai_summary": {
+    "status": 200,
+    "ms": 4760.0,
+    "cors": "https://cloudvault-mrugesh.pages.dev",
+    "preview": "data:AI service is temporarily unavailable or rate-limited. Core file storage remains operational.\n\n"
+  },
+  "ai_notes": {
+    "status": 200,
+    "ms": 892.6,
+    "cors": "https://cloudvault-mrugesh.pages.dev",
+    "preview": "data:AI service is temporarily unavailable or rate-limited. Core file storage remains operational.\n\n"
+  },
+  "ai_question": {
+    "status": 200,
+    "ms": 712.0,
+    "cors": "https://cloudvault-mrugesh.pages.dev",
+    "preview": "data:I don't have enough information in the document.\n\n"
+  },
+  "ai_history_count": 1,
+  "share_and_delete": {
+    "share_ok": true,
+    "del1": 200,
+    "copy2_intact": true,
+    "del2": 200
+  },
+  "health_after_ai": 200
+}
