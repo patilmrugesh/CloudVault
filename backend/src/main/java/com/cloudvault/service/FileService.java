@@ -3,6 +3,8 @@ package com.cloudvault.service;
 import com.cloudvault.model.AiIndexStatus;
 import com.cloudvault.model.FileMetadata;
 import com.cloudvault.model.User;
+import com.cloudvault.repository.AiConsentRepository;
+import com.cloudvault.repository.AiHistoryRepository;
 import com.cloudvault.repository.FileChunkMapRepository;
 import com.cloudvault.repository.FileChunkMapRepository.ChunkLocationProjection;
 import com.cloudvault.repository.FileRepository;
@@ -12,6 +14,7 @@ import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -358,6 +361,15 @@ public class FileService {
         return outputStream.toByteArray();
     }
 
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired(required = false)
+    private AiHistoryRepository aiHistoryRepository;
+
+    @Autowired(required = false)
+    private AiConsentRepository aiConsentRepository;
+
     @Transactional
     public void deleteFile(Long id, String username) throws Exception {
         FileMetadata metadata = fileRepository.findById(id)
@@ -366,11 +378,20 @@ public class FileService {
             throw new SecurityException("Access denied: you do not own this file");
         }
 
-        log.info("Deleting file id={}, name={}, owner={}", id, metadata.getFileName(), username);
+        log.info("Deleting file id={}, owner={}", id, username);
+        if (jdbcTemplate != null) {
+            jdbcTemplate.update("DELETE FROM cloudvault_text_chunks WHERE file_id = ?", id.toString());
+        }
+        if (aiHistoryRepository != null) {
+            aiHistoryRepository.deleteByFileId(id);
+        }
+        if (aiConsentRepository != null) {
+            aiConsentRepository.deleteByFileId(id);
+        }
         shareTokenRepository.deleteByFile(metadata);
         deduplicationService.deleteChunksForFile(metadata);
         fileRepository.delete(metadata);
-        log.info("Deleted file id={}", id);
+        log.info("Deleted file id={} and associated derived data", id);
     }
 
     @Transactional

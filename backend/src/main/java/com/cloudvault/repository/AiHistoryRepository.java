@@ -14,4 +14,6 @@ public interface AiHistoryRepository extends JpaRepository<AiHistory,Long> {
     Optional<AiHistory> findFirstByFileIdAndUsernameAndActionOrderByCreatedAtDesc(
             Long fileId, String username, String action
     );
+
+    void deleteByFileId(Long fileId);
 }
