@@ -9,7 +9,7 @@ CloudVault is a full-stack encrypted file storage and AI document intelligence p
 - **Health Check:** https://cloudvault-backend-7yrd.onrender.com/api/health
 - **Database:** Neon PostgreSQL
 - **Object Storage:** Backblaze B2 (private bucket via S3-compatible API)
-- **Document AI:** Groq (`llama-3.1-8b-instant` via Spring AI OpenAI-compatible client)
+- **Document AI:** Groq (`openai/gpt-oss-20b` via Spring AI OpenAI-compatible client)
 
 > **Free-Tier Notice:** Render's free tier spins down after 15 minutes of inactivity (~45–60s cold start) and enforces a 512 MiB RAM / 0.1 CPU limit. Public registration is protected by an invite code (`APP_AUTH_INVITE_CODE`) and per-IP rate limiting.
 
@@ -28,7 +28,9 @@ CloudVault is a full-stack encrypted file storage and AI document intelligence p
   - **Resumable Chunked Uploads (2 MiB chunks)** with pessimistic session locking, SHA-256 conflict detection (`409 Conflict`), and `GET /status` recovery.
   - **Time-Limited, Revocable Share Links** with optional BCrypt passwords and transactional delete-after-share cleanup.
 - **Document Intelligence (PostgreSQL FTS + Groq):**
-  - Extracts PDF text via Apache PDFBox 3.0.6, chunks into `cloudvault_text_chunks` with a generated `TSVECTOR` + GIN index (`idx_cloudvault_chunks_search`), and streams `SUMMARY`, `DETAILED_NOTES`, and `QUESTION` responses via SSE (`Flux<String>`) with ownership verification, 8,000-char context bounds, 45s timeouts, and graceful error fallback.
+  - Extracts PDF text page-by-page via Apache PDFBox 3.0.6 into paragraph/section-aware `cloudvault_text_chunks` with `page_number`, `section_title`, and a generated `TSVECTOR` + GIN index (`idx_cloudvault_chunks_search`).
+  - Ranks Q&A evidence using `ts_rank_cd`, `websearch_to_tsquery`, `phraseto_tsquery`, stopword-filtered `OR` fallback, and neighboring-chunk expansion, with `<document_context>` prompt-injection guards, `<think>` filtering, `finishReason` truncation detection, and `AiHistory` caching.
+  - Features a light-first (optional dark theme) SaaS workspace with a split Document Intelligence `<dialog>`, GFM Markdown rendering, conversational Q&A, and Stop/Copy/Regenerate controls.
 
 ## Local Setup
 

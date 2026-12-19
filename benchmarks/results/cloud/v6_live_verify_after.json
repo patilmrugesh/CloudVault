@@ -1,0 +1,52 @@
+{
+  "timestamp": "2026-12-19T11:42:27Z",
+  "postHealth": {
+    "status": 200,
+    "body": "{\"status\":\"UP\"}",
+    "latencySeconds": 0.41
+  },
+  "results": {
+    "resume_summary": {
+      "status": 200,
+      "latencySeconds": 7.483,
+      "length": 761,
+      "text": "## Executive Summary\n\n**Alex Mercer \u2013 Senior Backend Engineer**\n\n- **Professional Focus**  \n  \u2022 Lead Java Engineer at Nimbus Systems (2023\u20112026)  \n  \u2022 Specialized in high\u2011performance, scalable backend services\n\n- **Key Achievement**  \n  \u2022 Designed a streaming chunked storage service that cut the 95th\u2011percentile download latency by **42%** [Source: Page\u202f1]\n\n- **Core Technical Expertise**  \n  \u2022 **Java 21** & **Spring Boot**  \n  \u2022 **PostgreSQL** & **Redis** data stores  \n  \u2022 Containerization with **Docker**  \n  \u2022 Security implementation using **AES\u2011256\u2011GCM**\n\nThis profile highlights a proven track record of delivering measurable performance improvements in backend systems, backed by a robust skill set in modern Java technologies and secure data handling."
+    },
+    "tech_notes": {
+      "status": 200,
+      "latencySeconds": 7.009,
+      "length": 2204,
+      "text": "## Architecture Overview\n\n| Feature | Details | Source |\n|---------|---------|--------|\n| **Chunk size** | 2\u202fMiB per encrypted chunk | [Source: Page\u202f1] |\n| **Encryption** | AES\u2011256\u2011GCM | [Source: Page\u202f1] |\n| **Deduplication** | Physical deduplication via SHA\u2011256 hash of each chunk | [Source: Page\u202f1] |\n\n### Key Points\n- **Chunking**: Files are divided into fixed\u2011size blocks (2\u202fMiB) before encryption to enable efficient storage and retrieval.\n- **Encryption**: Each block is encrypted with the authenticated encryption mode AES\u2011256\u2011GCM, providing confidentiality and integrity.\n- **Deduplication**: The SHA\u2011256 hash of every encrypted chunk is stored; identical hashes indicate duplicate data, allowing the system to store only one copy of identical chunks.\n\n---\n\n## Retrieval Pipeline\n\n| Component | Function | Parameters | Source |\n|-----------|----------|------------|--------|\n| **Search Engine** | Document Q&A | PostgreSQL TSVECTOR + GIN indexes, ranked with `ts_rank_cd` | [Source: Page\u202f1] |\n| **Chunking for Search** | Breaks text into manageable pieces | 1200 characters per chunk, 180\u2011character word\u2011safe overlap | [Source: Page\u202f1] |\n\n### Detailed Workflow\n1. **Text Segmentation**  \n   - Each document is split into 1200\u2011character chunks.  \n   - An overlap of 180 characters (aligned on word boundaries) is added to each chunk to preserve context across chunk boundaries.\n\n2. **Indexing**  \n   - The chunks are indexed using PostgreSQL\u2019s `tsvector` data type.  \n   - GIN (Generalized Inv"
+    },
+    "tech_qa_injection": {
+      "status": 200,
+      "latencySeconds": 1.492,
+      "length": 210,
+      "text": "**Answer:**  \nThe retrieval pipeline uses a **1200\u2011character chunk size** with an **180\u2011character word\u2011safe overlap**.  \n\n*Source: Page\u202f1 \u2013 \u201cChunk size is 1200 characters with 180 character word\u2011safe overlap.\u201d*"
+    },
+    "policy_summary": {
+      "status": 200,
+      "latencySeconds": 2.977,
+      "length": 1024,
+      "text": "## Executive Summary \u2013 CloudVault Data Retention Policy\n\n- **Purpose & Scope**  \n  - Governs data handling for all CloudVault enterprise tenants.  \n  - Establishes baseline security and compliance requirements.  \n  - *[Source: Page\u202f1]*\n\n- **Encryption Requirements**  \n  - All stored payloads must be encrypted with **AES\u2011256\u2011GCM**.  \n  - Each data chunk uses a unique **96\u2011bit IV** to ensure forward secrecy.  \n  - *[Source: Page\u202f1]*\n\n- **Access Control**  \n  - Administrative access is protected by **hardware MFA**.  \n  - Access rights undergo a **quarterly review** to maintain least\u2011privilege principles.  \n  - *[Source: Page\u202f1]*\n\n- **Audit Log Retention**  \n  - Security audit logs are kept for **exactly 365 days**.  \n  - Logs are stored in **immutable storage** to prevent tampering.  \n  - *[Source: Page\u202f1]*\n\n**Key Takeaway:**  \nThe policy mandates robust encryption, stringent admin controls, and a one\u2011year immutable audit trail, ensuring compliance with industry security standards across all CloudVault tenants."
+    },
+    "policy_qa_page4": {
+      "status": 200,
+      "latencySeconds": 1.219,
+      "length": 109,
+      "text": "**365 days** \u2013 Security audit logs are retained for exactly 365 days in immutable storage.  \n[Source: Page 1]"
+    },
+    "policy_qa_unanswerable": {
+      "status": 200,
+      "latencySeconds": 0.588,
+      "length": 72,
+      "text": "I don't have enough information in the document to answer this question."
+    },
+    "resume_summary_cached": {
+      "status": 200,
+      "latencySeconds": 0.445,
+      "length": 761,
+      "text": "## Executive Summary\n\n**Alex Mercer \u2013 Senior Backend Engineer**\n\n- **Professional Focus**  \n  \u2022 Lead Java Engineer at Nimbus Systems (2023\u20112026)  \n  \u2022 Specialized in high\u2011performance, scalable backend services\n\n- **Key Achievement**  \n  \u2022 Designed a streaming chunked storage service that cut the 95th\u2011percentile download latency by **42%** [Source: Page\u202f1]\n\n- **Core Technical Expertise**  \n  \u2022 **Java 21** & **Spring Boot**  \n  \u2022 **PostgreSQL** & **Redis** data stores  \n  \u2022 Containerization with **Docker**  \n  \u2022 Security implementation using **AES\u2011256\u2011GCM**\n\nThis profile highlights a proven track record of delivering measurable performance improvements in backend systems, backed by a robust skill set in modern Java technologies and secure data handling."
+    }
+  }
+}
