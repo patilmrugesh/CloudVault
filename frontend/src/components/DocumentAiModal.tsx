@@ -1,38 +1,29 @@
-import React, {
-  useState,
-  useRef,
-  useEffect,
-} from 'react';
-
-import { Modal } from './ui/Modal';
-import { Button } from './ui/Button';
-import { useToast } from '../context/useToast';
-
-import type { FileMetadata } from '../types';
-import type { AiAction } from '../services/ai';
-
+import React, { useState, useRef, useEffect, useId, useCallback } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-
 import {
   Sparkles,
   FileText,
-  ListFilter,
-  HelpCircle,
+  ListChecks,
+  MessageSquare,
+  History,
   Send,
   Copy,
   Check,
   AlertCircle,
-  FileCheck,
   RefreshCw,
-  History,
-  MessageSquare,
+  Square,
+  X,
+  ShieldCheck,
+  BookOpen,
+  Clock,
+  ChevronRight,
 } from 'lucide-react';
-
-import {
-  formatBytes,
-  truncateFileName,
-} from '../utils/formatters';
+import { Button } from './ui/Button';
+import { useToast } from '../context/useToast';
+import type { FileMetadata } from '../types';
+import type { AiAction } from '../services/ai';
+import { formatBytes, formatDate, truncateFileName } from '../utils/formatters';
 
 interface DocumentAiModalProps {
   isOpen: boolean;
@@ -40,9 +31,6 @@ interface DocumentAiModalProps {
   file: FileMetadata | null;
 }
 
-/*
- * Backend AiHistory structure.
- */
 interface AiHistoryItem {
   id: number;
   fileId: number;
@@ -53,1717 +41,952 @@ interface AiHistoryItem {
   createdAt: string;
 }
 
-/*
- * UI tab.
- *
- * AI_ACTION represents Summary / Notes / Question.
- * HISTORY represents the persistent history screen.
- */
-type ActiveView =
-    | AiAction
-    | 'HISTORY';
+interface QaTurn {
+  id: string;
+  question: string;
+  answer: string;
+  createdAt: string;
+  isStreaming?: boolean;
+  isStopped?: boolean;
+  isError?: boolean;
+}
 
-const AI_TIMEOUT_MS =
-    5 * 60 * 1000;
+type ActiveView = AiAction | 'HISTORY';
 
+const AI_TIMEOUT_MS = 90 * 1000;
 const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/+$/, '');
 const AI_ENDPOINT = `${API_ORIGIN}/api/ai/documents`;
 
-export const DocumentAiModal: React.FC<
-    DocumentAiModalProps
-> = ({
-       isOpen,
-       onClose,
-       file,
-     }) => {
+const SUGGESTED_QUESTIONS = [
+  'What are the main conclusions and key takeaways?',
+  'What specific requirements, metrics, or deadlines are mentioned?',
+  'What security, compliance, or risk details are covered?',
+];
+
+function cleanAiDisplayText(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/gi, '')
+    .trimStart();
+}
+
+function isServiceFallback(text: string): boolean {
+  const lower = text.toLowerCase();
+  return (
+    lower.includes('ai service is temporarily unavailable') ||
+    lower.includes('ai rate limit reached') ||
+    lower.includes('ai features are currently disabled')
+  );
+}
+
+const MarkdownView: React.FC<{ content: string }> = ({ content }) => {
+  const sanitized = cleanAiDisplayText(content);
+  return (
+    <div className="prose-invert max-w-none text-slate-200 text-sm leading-7 space-y-3">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          h1: ({ children }) => (
+            <h2 className="text-lg font-semibold text-white tracking-tight mt-5 mb-2 pb-1.5 border-b border-white/10 first:mt-0">
+              {children}
+            </h2>
+          ),
+          h2: ({ children }) => (
+            <h3 className="text-base font-semibold text-white tracking-tight mt-5 mb-2 first:mt-0">
+              {children}
+            </h3>
+          ),
+          h3: ({ children }) => (
+            <h4 className="text-sm font-semibold text-indigo-300 mt-4 mb-1.5 first:mt-0">
+              {children}
+            </h4>
+          ),
+          p: ({ children }) => <p className="text-slate-200 leading-relaxed my-2.5">{children}</p>,
+          ul: ({ children }) => <ul className="list-disc pl-5 space-y-1.5 my-2.5 text-slate-200">{children}</ul>,
+          ol: ({ children }) => <ol className="list-decimal pl-5 space-y-1.5 my-2.5 text-slate-200">{children}</ol>,
+          li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+          strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
+          blockquote: ({ children }) => (
+            <blockquote className="border-l-2 border-indigo-400/70 bg-indigo-500/[0.07] pl-4 pr-3 py-2 my-3 rounded-r-lg text-slate-300 text-xs sm:text-sm">
+              {children}
+            </blockquote>
+          ),
+          code: ({ className, children }) => {
+            const isBlock = Boolean(className && className.startsWith('language-'));
+            if (isBlock) {
+              return (
+                <code className="block font-mono text-xs text-slate-200 whitespace-pre-wrap break-words">
+                  {children}
+                </code>
+              );
+            }
+            return (
+              <code className="px-1.5 py-0.5 rounded bg-white/10 text-indigo-200 font-mono text-xs">
+                {children}
+              </code>
+            );
+          },
+          pre: ({ children }) => (
+            <pre className="p-3.5 rounded-xl bg-[#0B0E17] border border-white/10 overflow-x-auto my-3">
+              {children}
+            </pre>
+          ),
+          table: ({ children }) => (
+            <div className="my-3 overflow-x-auto rounded-xl border border-white/10">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">{children}</table>
+            </div>
+          ),
+          thead: ({ children }) => <thead className="bg-[#0E121D] text-slate-300">{children}</thead>,
+          th: ({ children }) => (
+            <th className="py-2 px-3 font-semibold border-b border-white/10 whitespace-nowrap">{children}</th>
+          ),
+          td: ({ children }) => (
+            <td className="py-2 px-3 border-b border-white/5 text-slate-300 align-top">{children}</td>
+          ),
+          a: ({ href, children }) => {
+            const safeHref = href && /^https?:\/\//i.test(href) ? href : undefined;
+            if (!safeHref) {
+              return <span className="text-slate-300 underline">{children}</span>;
+            }
+            return (
+              <a
+                href={safeHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2"
+              >
+                {children}
+              </a>
+            );
+          },
+          hr: () => <hr className="border-white/10 my-4" />,
+        }}
+      >
+        {sanitized}
+      </ReactMarkdown>
+    </div>
+  );
+};
+
+export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClose, file }) => {
   const { toast } = useToast();
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
 
-  /*
-   * Current selected view.
-   */
-  const [activeView, setActiveView] =
-      useState<ActiveView>('SUMMARY');
+  const [activeView, setActiveView] = useState<ActiveView>('SUMMARY');
+  const [questionInput, setQuestionInput] = useState('');
+  const [cachedDocs, setCachedDocs] = useState<Partial<Record<'SUMMARY' | 'DETAILED_NOTES', string>>>({});
+  const [stoppedViews, setStoppedViews] = useState<Partial<Record<'SUMMARY' | 'DETAILED_NOTES', boolean>>>({});
+  const [qaTurns, setQaTurns] = useState<QaTurn[]>([]);
+  const [history, setHistory] = useState<AiHistoryItem[]>([]);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [streamingAction, setStreamingAction] = useState<AiAction | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  /*
-   * Question input.
-   */
-  const [question, setQuestion] =
-      useState('');
+  const cancelActiveStream = useCallback(() => {
+    requestIdRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsLoading(false);
+    setStreamingAction(null);
+  }, []);
 
-  /*
-   * Currently displayed response.
-   */
-  const [response, setResponse] =
-      useState<string | null>(null);
+  const handleClose = useCallback(() => {
+    cancelActiveStream();
+    onClose();
+  }, [cancelActiveStream, onClose]);
 
-  /*
-   * Last generated action.
-   */
-  const [lastAction, setLastAction] =
-      useState<AiAction | null>(null);
+  // Sync native <dialog> open/close state
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
 
-  /*
-   * Last question asked.
-   */
-  const [lastQuestion, setLastQuestion] =
-      useState('');
+    if (isOpen && file) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen, file]);
 
-  /*
-   * Loading state.
-   */
-  const [isLoading, setIsLoading] =
-      useState(false);
-
-  /*
-   * Error message.
-   */
-  const [error, setError] =
-      useState<string | null>(null);
-
-  /*
-   * Copy state.
-   */
-  const [copied, setCopied] =
-      useState(false);
-
-  /*
-   * Local cache for currently loaded
-   * Summary / Detailed Notes.
-   *
-   * This prevents unnecessary requests
-   * while the modal remains open.
-   */
-  const [cachedResponses, setCachedResponses] =
-      useState<
-          Partial<Record<AiAction, string>>
-      >({});
-
-  /*
-   * Persistent history loaded from PostgreSQL.
-   */
-  const [history, setHistory] =
-      useState<AiHistoryItem[]>([]);
-
-  /*
-   * History loading state.
-   */
-  const [isHistoryLoading, setIsHistoryLoading] =
-      useState(false);
-
-  /*
-   * Currently selected history item.
-   */
-  const [selectedHistoryId, setSelectedHistoryId] =
-      useState<number | null>(null);
-
-  /*
-   * Request control.
-   */
-  const requestIdRef =
-      useRef(0);
-
-  const abortControllerRef =
-      useRef<AbortController | null>(null);
-
-  /*
-   * Auto-scroll response area.
-   */
-  const responseScrollRef =
-      useRef<HTMLDivElement | null>(null);
-
-  /*
-   * Complete streamed response.
-   *
-   * This is used for caching and history
-   * handling after streaming completes.
-   */
-  const fullResponseRef =
-      useRef('');
-
-  /*
-   * ==========================================
-   * LOAD HISTORY
-   * ==========================================
-   */
-  const loadHistory = async (
-      fileId: number | string
-  ) => {
+  const loadHistory = useCallback(async (fileId: number): Promise<AiHistoryItem[]> => {
+    setIsHistoryLoading(true);
     try {
-      setIsHistoryLoading(true);
-
-      const token =
-          localStorage.getItem('token');
-
+      const token = localStorage.getItem('token');
       const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
 
-      if (token) {
-        headers.Authorization =
-            `Bearer ${token}`;
-      }
+      const res = await fetch(`${AI_ENDPOINT}/${fileId}/history`, { headers });
+      if (!res.ok) return [];
+      const data = (await res.json()) as AiHistoryItem[];
+      const items = Array.isArray(data) ? data : [];
+      setHistory(items);
 
-      const res = await fetch(
-          `${AI_ENDPOINT}/${fileId}/history`,
-          {
-            method: 'GET',
-            headers,
-          }
-      );
+      const nextCache: Partial<Record<'SUMMARY' | 'DETAILED_NOTES', string>> = {};
+      const latestSummary = items.find((h) => h.action === 'SUMMARY');
+      if (latestSummary?.response) nextCache.SUMMARY = latestSummary.response;
+      const latestNotes = items.find((h) => h.action === 'DETAILED_NOTES');
+      if (latestNotes?.response) nextCache.DETAILED_NOTES = latestNotes.response;
+      setCachedDocs(nextCache);
 
-      if (!res.ok) {
-        throw new Error(
-            `Failed to load AI history (${res.status})`
-        );
-      }
-
-      const data =
-          (await res.json()) as AiHistoryItem[];
-
-      setHistory(data);
-
-      /*
-       * Find the newest Summary.
-       */
-      const latestSummary =
-          data.find(
-              (item) =>
-                  item.action === 'SUMMARY'
-          );
-
-      /*
-       * Find the newest Detailed Notes.
-       */
-      const latestNotes =
-          data.find(
-              (item) =>
-                  item.action === 'DETAILED_NOTES'
-          );
-
-      /*
-       * Restore cached Summary / Notes
-       * from PostgreSQL.
-       */
-      const restoredCache:
-          Partial<Record<AiAction, string>> =
-          {};
-
-      if (latestSummary) {
-        restoredCache.SUMMARY =
-            latestSummary.response;
-      }
-
-      if (latestNotes) {
-        restoredCache.DETAILED_NOTES =
-            latestNotes.response;
-      }
-
-      setCachedResponses(
-          restoredCache
-      );
-
-      /*
-       * When opening the document, show the
-       * latest Summary automatically if one exists.
-       */
-      if (latestSummary) {
-        setResponse(
-            latestSummary.response
-        );
-
-        setLastAction('SUMMARY');
-      } else {
-        setResponse(null);
-        setLastAction(null);
-      }
-
-    } catch (err) {
-      console.error(
-          'Failed to load AI history:',
-          err
-      );
-
-      setHistory([]);
-      setCachedResponses({});
+      const pastQa: QaTurn[] = items
+        .filter((h) => h.action === 'QUESTION' && h.question)
+        .slice(0, 12)
+        .reverse()
+        .map((h) => ({
+          id: `hist-${h.id}`,
+          question: h.question || '',
+          answer: h.response,
+          createdAt: h.createdAt,
+        }));
+      setQaTurns(pastQa);
+      return items;
+    } catch {
+      return [];
     } finally {
       setIsHistoryLoading(false);
     }
-  };
-
-  /*
-   * ==========================================
-   * LOAD HISTORY WHEN MODAL OPENS
-   * ==========================================
-   */
-  useEffect(() => {
-    if (
-        isOpen &&
-        file?.id
-    ) {
-      const fileId = file.id;
-      const timer = setTimeout(() => {
-        /*
-         * Reset UI for the new document.
-         */
-        setActiveView('SUMMARY');
-        setQuestion('');
-        setError(null);
-        setCopied(false);
-        setSelectedHistoryId(null);
-
-        /*
-         * Load persistent history.
-         */
-        loadHistory(fileId);
-      }, 0);
-
-      return () => clearTimeout(timer);
-    }
-  }, [
-    isOpen,
-    file?.id,
-  ]);
-
-  /*
-   * ==========================================
-   * AUTO SCROLL
-   * ==========================================
-   */
-  useEffect(() => {
-    if (
-        isLoading &&
-        responseScrollRef.current
-    ) {
-      responseScrollRef.current.scrollTop =
-          responseScrollRef.current.scrollHeight;
-    }
-  }, [
-    response,
-    isLoading,
-  ]);
-
-  /*
-   * ==========================================
-   * ABORT ON UNMOUNT
-   * ==========================================
-   */
-  useEffect(() => {
-    return () => {
-      abortControllerRef.current?.abort();
-      abortControllerRef.current = null;
-    };
   }, []);
 
-  /*
-   * ==========================================
-   * CLOSE MODAL
-   * ==========================================
-   */
-  const handleClose = () => {
-    requestIdRef.current += 1;
+  const executeAi = useCallback(
+    async (action: AiAction, opts?: { question?: string; regenerate?: boolean }) => {
+      if (!file) return;
+      const trimmedQuestion = opts?.question?.trim() || '';
+      if (action === 'QUESTION' && !trimmedQuestion) {
+        setError('Please enter a question about this document.');
+        return;
+      }
 
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-
-    setIsLoading(false);
-    setResponse(null);
-    setError(null);
-    setQuestion('');
-    setLastQuestion('');
-    setLastAction(null);
-    setActiveView('SUMMARY');
-    setCopied(false);
-    setCachedResponses({});
-    setHistory([]);
-    setSelectedHistoryId(null);
-
-    fullResponseRef.current = '';
-
-    onClose();
-  };
-
-  /*
-   * ==========================================
-   * EXECUTE AI
-   * ==========================================
-   */
-  const handleExecute = async (
-      actionToRun: AiAction = 'SUMMARY',
-      forceRefresh = false
-  ) => {
-    if (
-        !file ||
-        isLoading
-    ) {
-      return;
-    }
-
-    const trimmedQuestion =
-        question.trim();
-
-    /*
-     * Validate question.
-     */
-    if (
-        actionToRun === 'QUESTION' &&
-        !trimmedQuestion
-    ) {
-      setError(
-          'Please enter a specific question about this document.'
-      );
-
-      return;
-    }
-
-    /*
-     * Use cached Summary / Notes when available.
-     *
-     * forceRefresh bypasses this.
-     */
-    if (
-        !forceRefresh &&
-        actionToRun !== 'QUESTION' &&
-        cachedResponses[actionToRun]
-    ) {
-      setActiveView(
-          actionToRun
-      );
-
-      setLastAction(
-          actionToRun
-      );
-
-      setResponse(
-          cachedResponses[actionToRun] ?? null
-      );
+      cancelActiveStream();
+      const currentRequestId = requestIdRef.current;
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const timeoutId = window.setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
 
       setError(null);
-      setCopied(false);
+      setIsLoading(true);
+      setStreamingAction(action);
 
-      return;
-    }
-
-    const currentRequestId =
-        ++requestIdRef.current;
-
-    const controller =
-        new AbortController();
-
-    abortControllerRef.current =
-        controller;
-
-    let timedOut = false;
-
-    const timeoutId =
-        window.setTimeout(() => {
-          timedOut = true;
-          controller.abort();
-        }, AI_TIMEOUT_MS);
-
-    /*
-     * Reset streamed response.
-     */
-    fullResponseRef.current =
-        '';
-
-    setActiveView(
-        actionToRun
-    );
-
-    setIsLoading(true);
-    setError(null);
-    setResponse(null);
-    setCopied(false);
-
-    setLastAction(
-        actionToRun
-    );
-
-    setLastQuestion(
-        actionToRun === 'QUESTION'
-            ? trimmedQuestion
-            : ''
-    );
-
-    try {
-      const payload =
-          actionToRun === 'QUESTION'
-              ? {
-                action: 'QUESTION',
-                question: trimmedQuestion,
-              }
-              : {
-                action: actionToRun,
-              };
-
-      const token =
-          localStorage.getItem('token');
-
-      const headers: Record<string, string> = {
-        'Content-Type':
-            'application/json',
-
-        Accept:
-            'text/plain, text/event-stream, application/json',
-      };
-
-      if (token) {
-        headers.Authorization =
-            `Bearer ${token}`;
-      }
-
-      const res = await fetch(
-          `${AI_ENDPOINT}/${file.id}`,
+      const turnId = `qa-${Date.now()}`;
+      if (action === 'QUESTION') {
+        setQuestionInput('');
+        setQaTurns((prev) => [
+          ...prev,
           {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(
-                payload
-            ),
-            signal:
-            controller.signal,
-          }
-      );
-
-      if (
-          currentRequestId !==
-          requestIdRef.current
-      ) {
-        return;
+            id: turnId,
+            question: trimmedQuestion,
+            answer: '',
+            createdAt: new Date().toISOString(),
+            isStreaming: true,
+          },
+        ]);
+      } else {
+        setStoppedViews((prev) => ({ ...prev, [action]: false }));
+        if (opts?.regenerate) {
+          setCachedDocs((prev) => ({ ...prev, [action]: '' }));
+        }
       }
 
-      /*
-       * Handle HTTP errors.
-       */
-      if (!res.ok) {
-        const errorText =
-            await res.text()
-                .catch(() => '');
-
-        let serverMessage = '';
-
-        if (
-            errorText.trim()
-        ) {
-          try {
-            const parsed =
-                JSON.parse(
-                    errorText
-                ) as {
-                  message?: unknown;
-                };
-
-            serverMessage =
-                typeof parsed?.message ===
-                'string' &&
-                parsed.message.trim()
-                    ? parsed.message
-                    : errorText;
-
-          } catch {
-            serverMessage =
-                errorText;
-          }
+      let accumulated = '';
+      const appendChunk = (chunk: string) => {
+        if (!chunk) return;
+        accumulated += chunk;
+        if (action === 'QUESTION') {
+          setQaTurns((prev) =>
+            prev.map((t) => (t.id === turnId ? { ...t, answer: accumulated } : t))
+          );
+        } else {
+          setCachedDocs((prev) => ({ ...prev, [action]: accumulated }));
         }
-
-        throw new Error(
-            serverMessage ||
-            `Request failed with status ${res.status}.`
-        );
-      }
-
-      let received = false;
-
-      /*
-       * Append streamed text.
-       */
-      const appendText = (
-          text: string
-      ) => {
-        if (!text) {
-          return;
-        }
-
-        received = true;
-
-        fullResponseRef.current +=
-            text;
-
-        setResponse(
-            fullResponseRef.current
-        );
       };
 
-      /*
-       * ======================================
-       * NON-STREAMING FALLBACK
-       * ======================================
-       */
-      if (!res.body) {
-        const fullText =
-            await res.text();
+      try {
+        const token = localStorage.getItem('token');
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream, text/plain, application/json',
+        };
+        if (token) headers.Authorization = `Bearer ${token}`;
 
-        if (
-            currentRequestId !==
-            requestIdRef.current
-        ) {
-          return;
+        const payload =
+          action === 'QUESTION'
+            ? { action: 'QUESTION', question: trimmedQuestion }
+            : { action, regenerate: Boolean(opts?.regenerate) };
+
+        const res = await fetch(`${AI_ENDPOINT}/${file.id}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+
+        if (currentRequestId !== requestIdRef.current) return;
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(errText || `AI request failed (${res.status}).`);
         }
 
-        if (
-            fullText.trim()
-        ) {
-          appendText(
-              fullText
-          );
-        }
+        if (!res.body) {
+          const text = await res.text();
+          appendChunk(text);
+        } else {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder('utf-8');
+          let buffer = '';
 
-      } else {
+          const processEvent = (eventText: string) => {
+            const lines = eventText.split(/\r?\n/);
+            const dataLines = lines
+              .filter((line) => line.startsWith('data:'))
+              .map((line) => line.substring(5));
+            if (dataLines.length > 0) {
+              appendChunk(dataLines.join('\n'));
+            }
+          };
 
-        /*
-         * ====================================
-         * SSE STREAM
-         * ====================================
-         */
-
-        const reader =
-            res.body.getReader();
-
-        const decoder =
-            new TextDecoder(
-                'utf-8'
-            );
-
-        let buffer = '';
-
-        while (true) {
-          const {
-            done,
-            value,
-          } =
-              await reader.read();
-
-          if (
-              currentRequestId !==
-              requestIdRef.current
-          ) {
-            reader
-                .cancel()
-                .catch(() => {});
-
-            return;
-          }
-
-          if (done) {
-            break;
-          }
-
-          buffer +=
-              decoder.decode(
-                  value,
-                  {
-                    stream: true,
-                  }
-              );
-
-          /*
-           * SSE events are separated
-           * by a blank line.
-           */
-          const events =
-              buffer.split(
-                  /\r?\n\r?\n/
-              );
-
-          /*
-           * Keep incomplete event.
-           */
-          buffer =
-              events.pop() || '';
-
-          for (
-              const event of events
-              ) {
-            const lines =
-                event.split(
-                    /\r?\n/
-                );
-
-            const dataLines =
-                lines
-                    .filter(
-                        (line) =>
-                            line.startsWith(
-                                'data:'
-                            )
-                    )
-                    .map(
-                        (line) =>
-                            line.substring(5)
-                    );
-
-            if (
-                dataLines.length > 0
-            ) {
-              const text =
-                  dataLines.join(
-                      '\n'
-                  );
-
-              appendText(
-                  text
-              );
+          while (true) {
+            const { done, value } = await reader.read();
+            if (currentRequestId !== requestIdRef.current) {
+              reader.cancel().catch(() => {});
+              return;
+            }
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const events = buffer.split(/\r?\n\r?\n/);
+            buffer = events.pop() || '';
+            for (const ev of events) {
+              processEvent(ev);
             }
           }
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            processEvent(buffer);
+          }
         }
 
-        /*
-         * Flush decoder.
-         */
-        buffer +=
-            decoder.decode();
+        if (currentRequestId !== requestIdRef.current) return;
 
-        /*
-         * Process final event.
-         */
-        if (
-            buffer.trim()
-        ) {
-          const dataLines =
-              buffer
-                  .split(
-                      /\r?\n/
-                  )
-                  .filter(
-                      (line) =>
-                          line.startsWith(
-                              'data:'
-                          )
-                  )
-                  .map(
-                      (line) =>
-                          line.substring(5)
-                  );
+        if (!accumulated.trim()) {
+          throw new Error('The AI model returned an empty response. Please try again.');
+        }
 
-          if (
-              dataLines.length > 0
-          ) {
-            const text =
-                dataLines.join(
-                    '\n'
-                );
+        if (action === 'QUESTION') {
+          const fallback = isServiceFallback(accumulated);
+          setQaTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId ? { ...t, isStreaming: false, isError: fallback } : t
+            )
+          );
+        }
 
-            appendText(
-                text
+        // Refresh history in background so Analysis History stays current
+        loadHistory(file.id).catch(() => {});
+      } catch (err: unknown) {
+        if (currentRequestId !== requestIdRef.current) return;
+        const isAbort = err instanceof DOMException && err.name === 'AbortError';
+        if (isAbort) {
+          if (action === 'QUESTION') {
+            setQaTurns((prev) =>
+              prev.map((t) =>
+                t.id === turnId ? { ...t, isStreaming: false, isStopped: true } : t
+              )
+            );
+          } else if (accumulated.trim()) {
+            setStoppedViews((prev) => ({ ...prev, [action]: true }));
+          }
+        } else {
+          const message =
+            err instanceof Error ? err.message : 'Unable to complete AI analysis.';
+          setError(message);
+          if (action === 'QUESTION') {
+            setQaTurns((prev) =>
+              prev.map((t) =>
+                t.id === turnId
+                  ? {
+                      ...t,
+                      answer: t.answer || message,
+                      isStreaming: false,
+                      isError: true,
+                    }
+                  : t
+              )
             );
           }
         }
-      }
-
-      if (
-          currentRequestId !==
-          requestIdRef.current
-      ) {
-        return;
-      }
-
-      /*
-       * Empty response.
-       */
-      if (!received) {
-        const emptyMessage =
-            'The model returned an empty response. Please try rephrasing.';
-
-        fullResponseRef.current =
-            emptyMessage;
-
-        setResponse(
-            emptyMessage
-        );
-      }
-
-      /*
-       * ======================================
-       * SAVE / UPDATE LOCAL CACHE
-       * ======================================
-       */
-      if (
-          actionToRun !==
-          'QUESTION' &&
-          fullResponseRef.current
-      ) {
-        setCachedResponses(
-            (prev) => ({
-              ...prev,
-              [actionToRun]:
-              fullResponseRef.current,
-            })
-        );
-      }
-
-      /*
-       * ======================================
-       * REFRESH HISTORY FROM DATABASE
-       * ======================================
-       *
-       * Backend saves the response when
-       * the stream completes.
-       */
-      if (
-          fullResponseRef.current
-      ) {
-        await loadHistory(
-            file.id
-        );
-      }
-
-    } catch (
-        err: unknown
-        ) {
-      if (
-          currentRequestId !==
-          requestIdRef.current
-      ) {
-        return;
-      }
-
-      const isAbort =
-          err instanceof DOMException &&
-          err.name ===
-          'AbortError';
-
-      /*
-       * User intentionally cancelled.
-       */
-      if (
-          isAbort &&
-          !timedOut
-      ) {
-        return;
-      }
-
-      let message =
-          'AI analysis could not be completed. Please try again.';
-
-      if (timedOut) {
-        message =
-            'The AI model took too long to analyze this document. Please try again shortly.';
-
-      } else if (
-          err instanceof Error &&
-          err.message.trim() &&
-          !(err instanceof TypeError)
-      ) {
-        message =
-            err.message;
-      }
-
-      setError(
-          message
-      );
-
-    } finally {
-
-      window.clearTimeout(
-          timeoutId
-      );
-
-      if (
-          abortControllerRef.current ===
-          controller
-      ) {
-        abortControllerRef.current =
-            null;
-      }
-
-      if (
-          currentRequestId ===
-          requestIdRef.current
-      ) {
-        setIsLoading(false);
-      }
-    }
-  };
-
-  /*
-   * ==========================================
-   * CHANGE MAIN AI TAB
-   * ==========================================
-   */
-  const handleTabChange = (
-      action: AiAction
-  ) => {
-    if (isLoading) {
-      return;
-    }
-
-    setActiveView(
-        action
-    );
-
-    setError(null);
-    setCopied(false);
-    setSelectedHistoryId(null);
-
-    /*
-     * Question tab.
-     */
-    if (
-        action === 'QUESTION'
-    ) {
-      setResponse(null);
-      setLastAction(null);
-      setLastQuestion('');
-
-      return;
-    }
-
-    /*
-     * Show cached Summary / Notes.
-     */
-    const cached =
-        cachedResponses[action];
-
-    if (cached) {
-      setResponse(
-          cached
-      );
-
-      setLastAction(
-          action
-      );
-
-      return;
-    }
-
-    /*
-     * No cached response.
-     *
-     * Generate it.
-     */
-    handleExecute(
-        action
-    );
-  };
-
-  /*
-   * ==========================================
-   * REFRESH
-   * ==========================================
-   */
-  const handleRefresh = () => {
-    if (
-        isLoading ||
-        activeView === 'QUESTION' ||
-        activeView === 'HISTORY'
-    ) {
-      return;
-    }
-
-    handleExecute(
-        activeView,
-        true
-    );
-  };
-
-  /*
-   * ==========================================
-   * HISTORY ITEM CLICK
-   * ==========================================
-   */
-  const handleHistoryClick = (
-      item: AiHistoryItem
-  ) => {
-    setSelectedHistoryId(
-        item.id
-    );
-
-    setResponse(
-        item.response
-    );
-
-    setLastAction(
-        item.action as AiAction
-    );
-
-    setLastQuestion(
-        item.question || ''
-    );
-
-    setActiveView(
-        item.action as AiAction
-    );
-
-    setError(null);
-    setCopied(false);
-  };
-
-  /*
-   * ==========================================
-   * COPY
-   * ==========================================
-   */
-  const handleCopyResponse =
-      async () => {
-        if (!response) {
-          return;
+      } finally {
+        window.clearTimeout(timeoutId);
+        if (currentRequestId === requestIdRef.current) {
+          abortControllerRef.current = null;
+          setIsLoading(false);
+          setStreamingAction(null);
         }
+      }
+    },
+    [file, cancelActiveStream, loadHistory]
+  );
 
-        try {
-          await navigator.clipboard.writeText(
-              response
-          );
+  // Initialize workspace when opening a file
+  useEffect(() => {
+    if (!isOpen || !file) return;
 
-          setCopied(true);
-
-          toast.success(
-              'AI output copied to clipboard'
-          );
-
-          setTimeout(
-              () =>
-                  setCopied(false),
-              2000
-          );
-
-        } catch {
-          toast.error(
-              'Failed to copy to clipboard'
-          );
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      loadHistory(file.id).then((items) => {
+        if (cancelled) return;
+        const hasSummary = items.some((h) => h.action === 'SUMMARY' && h.response);
+        if (!hasSummary) {
+          executeAi('SUMMARY', { regenerate: false });
         }
-      };
+      });
+    }, 0);
 
-  /*
-   * ==========================================
-   * DATE FORMAT
-   * ==========================================
-   */
-  const formatHistoryDate = (
-      date: string
-  ) => {
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isOpen, file, loadHistory, executeAi]);
+
+  // Auto-scroll reading canvas during streaming
+  useEffect(() => {
+    if (isLoading && scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [isLoading, cachedDocs, qaTurns]);
+
+  const handleSelectTab = (view: ActiveView) => {
+    if (isLoading) return;
+    setError(null);
+    setActiveView(view);
+    if (view === 'SUMMARY' || view === 'DETAILED_NOTES') {
+      if (!cachedDocs[view]) {
+        executeAi(view, { regenerate: false });
+      }
+    }
+  };
+
+  const handleStopGeneration = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      toast.info('Generation stopped');
+    }
+  };
+
+  const handleCopy = async (text: string, key: string) => {
+    if (!text) return;
     try {
-      return new Date(
-          date
-      ).toLocaleString(
-          undefined,
-          {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          }
-      );
+      await navigator.clipboard.writeText(cleanAiDisplayText(text));
+      setCopiedKey(key);
+      toast.success('Copied to clipboard');
+      window.setTimeout(() => setCopiedKey(null), 1800);
     } catch {
-      return date;
+      toast.error('Unable to copy to clipboard');
     }
   };
 
-  if (!file) {
-    return null;
-  }
+  const formatHistoryTime = (iso: string) => {
+    try {
+      return new Date(iso).toLocaleString(undefined, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+    } catch {
+      return iso;
+    }
+  };
 
-  const showStartingIndicator =
-      isLoading &&
-      !response;
+  if (!file) return null;
 
-  const showResponsePanel =
-      !!response &&
-      activeView !== 'HISTORY';
+  const activeDocText =
+    activeView === 'SUMMARY' || activeView === 'DETAILED_NOTES'
+      ? cachedDocs[activeView] || ''
+      : '';
+  const activeIsStopped =
+    (activeView === 'SUMMARY' || activeView === 'DETAILED_NOTES') &&
+    Boolean(stoppedViews[activeView]);
+  const activeIsFallback = Boolean(activeDocText && isServiceFallback(activeDocText));
 
-  /*
-   * ==========================================
-   * RENDER
-   * ==========================================
-   */
+  const navItems: Array<{
+    id: ActiveView;
+    label: string;
+    shortLabel: string;
+    icon: React.FC<{ className?: string }>;
+  }> = [
+    { id: 'SUMMARY', label: 'Executive Overview', shortLabel: 'Overview', icon: FileText },
+    { id: 'DETAILED_NOTES', label: 'Detailed Notes', shortLabel: 'Notes', icon: ListChecks },
+    { id: 'QUESTION', label: 'Ask Document', shortLabel: 'Q&A', icon: MessageSquare },
+    { id: 'HISTORY', label: 'Analysis History', shortLabel: 'History', icon: History },
+  ];
+
   return (
-      <Modal
-          isOpen={isOpen}
-          onClose={handleClose}
-          maxWidth="2xl"
-          title={
-            <div className="flex items-center gap-2.5">
-
-              <div className="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/25 flex items-center justify-center shrink-0">
-
-                <Sparkles
-                    className="w-4 h-4"
-                    aria-hidden="true"
-                />
-
-              </div>
-
-              <div className="min-w-0">
-
-            <span className="font-semibold text-slate-100">
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        handleClose();
+      }}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) {
+          handleClose();
+        }
+      }}
+      className="m-auto w-screen h-[100dvh] max-w-none max-h-none md:w-[94vw] md:max-w-5xl md:h-[86vh] md:rounded-2xl bg-[#111521] text-slate-100 border-0 md:border md:border-white/10 shadow-2xl shadow-black/80 p-0 overflow-hidden open:flex flex-col"
+    >
+      {/* Mobile & Compact Header */}
+      <header className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] bg-[#0D101A] flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-400 border border-indigo-500/25 flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <h1 id={titleId} className="text-sm sm:text-base font-semibold text-white truncate">
               Document Intelligence
-            </span>
-
-                <div className="flex items-center gap-2 text-xs text-slate-400 font-normal">
-
-              <span className="truncate max-w-[260px] sm:max-w-md">
-                {truncateFileName(
-                    file.fileName,
-                    38
-                )}
+            </h1>
+            <div className="flex items-center gap-2 text-xs text-slate-400">
+              <span className="truncate max-w-[180px] sm:max-w-md" title={file.fileName}>
+                {truncateFileName(file.fileName, 44)}
               </span>
+              <span aria-hidden="true">•</span>
+              <span className="shrink-0 font-mono">{formatBytes(file.fileSize)}</span>
+            </div>
+          </div>
+        </div>
 
-                  <span>•</span>
+        <div className="flex items-center gap-2 shrink-0">
+          {isLoading && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleStopGeneration}
+              leftIcon={<Square className="w-3 h-3 fill-current" />}
+            >
+              Stop
+            </Button>
+          )}
+          <button
+            type="button"
+            onClick={handleClose}
+            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            aria-label="Close Document Intelligence"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </header>
 
-                  <span>
-                {formatBytes(
-                    file.fileSize
-                )}
-              </span>
+      {/* Mobile Horizontal Tabs */}
+      <nav
+        aria-label="Analysis modes"
+        className="md:hidden flex items-center gap-1.5 px-3 py-2.5 border-b border-white/[0.08] bg-[#0F131E] overflow-x-auto shrink-0"
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeView === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              disabled={isLoading}
+              onClick={() => handleSelectTab(item.id)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors shrink-0 ${
+                active
+                  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/35'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border border-transparent'
+              } disabled:opacity-50`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{item.shortLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
 
+      {/* Main Split Workspace */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* Desktop Left Rail */}
+        <aside className="hidden md:flex w-64 lg:w-72 border-r border-white/[0.08] bg-[#0E121C] flex-col justify-between p-4 shrink-0 overflow-y-auto">
+          <div className="space-y-5">
+            {/* Document Metadata Card */}
+            <div className="p-3.5 rounded-xl bg-[#141927] border border-white/[0.06] space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-medium text-slate-200">
+                <BookOpen className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span className="truncate" title={file.fileName}>
+                  {file.fileName}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-400 pt-1 border-t border-white/5">
+                <div>
+                  <span className="block text-slate-500">Size</span>
+                  <span className="font-mono text-slate-300">{formatBytes(file.fileSize)}</span>
+                </div>
+                <div>
+                  <span className="block text-slate-500">Uploaded</span>
+                  <span className="text-slate-300">{formatDate(file.uploadDate)}</span>
                 </div>
               </div>
+              <div className="flex items-center gap-1.5 text-[11px] text-emerald-400/90 pt-1">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Encrypted &amp; owner-verified</span>
+              </div>
             </div>
-          }
-          description="Extract key insights, generate comprehensive study notes, or query document content using semantic RAG retrieval."
-      >
 
-        <div className="space-y-5">
-
-          {/* ================================= */}
-          {/* TABS */}
-          {/* ================================= */}
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-
-            {/* SUMMARY */}
-            <button
-                type="button"
-                onClick={() =>
-                    handleTabChange(
-                        'SUMMARY'
-                    )
-                }
-                disabled={isLoading}
-                className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                    activeView === 'SUMMARY'
-                        ? 'bg-indigo-500/10 border-indigo-500/40 text-slate-100'
-                        : 'bg-[#101420] border-white/5 hover:border-white/15 text-slate-300'
-                }`}
-            >
-
-              <div className="flex items-center justify-between">
-
-                <FileText
-                    className={`w-4 h-4 ${
-                        activeView === 'SUMMARY'
-                            ? 'text-indigo-400'
-                            : 'text-slate-400'
-                    }`}
-                />
-
-                {cachedResponses.SUMMARY && (
-                    <FileCheck className="w-3.5 h-3.5 text-emerald-400" />
-                )}
-
+            {/* Navigation Modes */}
+            <div className="space-y-1">
+              <div className="px-2 pb-1 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Workspace Views
               </div>
-
-              <div>
-
-                <p className="text-xs font-semibold text-slate-200">
-                  Executive Summary
-                </p>
-
-                <p className="text-[11px] text-slate-400 leading-tight mt-0.5">
-                  Key takeaways and core findings
-                </p>
-
-              </div>
-
-            </button>
-
-            {/* DETAILED NOTES */}
-            <button
-                type="button"
-                onClick={() =>
-                    handleTabChange(
-                        'DETAILED_NOTES'
-                    )
-                }
-                disabled={isLoading}
-                className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                    activeView === 'DETAILED_NOTES'
-                        ? 'bg-indigo-500/10 border-indigo-500/40 text-slate-100'
-                        : 'bg-[#101420] border-white/5 hover:border-white/15 text-slate-300'
-                }`}
-            >
-
-              <div className="flex items-center justify-between">
-
-                <ListFilter
-                    className={`w-4 h-4 ${
-                        activeView === 'DETAILED_NOTES'
-                            ? 'text-indigo-400'
-                            : 'text-slate-400'
-                    }`}
-                />
-
-                {cachedResponses.DETAILED_NOTES && (
-                    <FileCheck className="w-3.5 h-3.5 text-emerald-400" />
-                )}
-
-              </div>
-
-              <div>
-
-                <p className="text-xs font-semibold text-slate-200">
-                  Detailed Notes
-                </p>
-
-                <p className="text-[11px] text-slate-400 leading-tight mt-0.5">
-                  Structured analysis by section
-                </p>
-
-              </div>
-
-            </button>
-
-            {/* QUESTION */}
-            <button
-                type="button"
-                onClick={() =>
-                    handleTabChange(
-                        'QUESTION'
-                    )
-                }
-                disabled={isLoading}
-                className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                    activeView === 'QUESTION'
-                        ? 'bg-indigo-500/10 border-indigo-500/40 text-slate-100'
-                        : 'bg-[#101420] border-white/5 hover:border-white/15 text-slate-300'
-                }`}
-            >
-
-              <div className="flex items-center justify-between">
-
-                <HelpCircle
-                    className={`w-4 h-4 ${
-                        activeView === 'QUESTION'
-                            ? 'text-indigo-400'
-                            : 'text-slate-400'
-                    }`}
-                />
-
-                {lastAction === 'QUESTION' &&
-                    response &&
-                    !isLoading && (
-                        <FileCheck className="w-3.5 h-3.5 text-emerald-400" />
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => handleSelectTab(item.id)}
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left ${
+                      active
+                        ? 'bg-indigo-500/15 text-white border border-indigo-500/35'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] border border-transparent'
+                    } disabled:opacity-50`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className={`w-4 h-4 ${active ? 'text-indigo-400' : 'text-slate-400'}`} />
+                      <span>{item.label}</span>
+                    </span>
+                    {item.id === 'HISTORY' && history.length > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-[10px] text-slate-300 font-mono">
+                        {history.length}
+                      </span>
                     )}
-
-              </div>
-
-              <div>
-
-                <p className="text-xs font-semibold text-slate-200">
-                  Ask Document
-                </p>
-
-                <p className="text-[11px] text-slate-400 leading-tight mt-0.5">
-                  Direct questions with RAG answers
-                </p>
-
-              </div>
-
-            </button>
-
-            {/* HISTORY */}
-            <button
-                type="button"
-                onClick={() => {
-                  if (isLoading) {
-                    return;
-                  }
-
-                  setActiveView(
-                      'HISTORY'
-                  );
-
-                  setResponse(null);
-                  setError(null);
-                  setCopied(false);
-                  setSelectedHistoryId(null);
-                }}
-                disabled={isLoading}
-                className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                    activeView === 'HISTORY'
-                        ? 'bg-indigo-500/10 border-indigo-500/40 text-slate-100'
-                        : 'bg-[#101420] border-white/5 hover:border-white/15 text-slate-300'
-                }`}
-            >
-
-              <div className="flex items-center justify-between">
-
-                <History
-                    className={`w-4 h-4 ${
-                        activeView === 'HISTORY'
-                            ? 'text-indigo-400'
-                            : 'text-slate-400'
-                    }`}
-                />
-
-                {history.length > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 text-slate-300">
-                  {history.length}
-                </span>
-                )}
-
-              </div>
-
-              <div>
-
-                <p className="text-xs font-semibold text-slate-200">
-                  History
-                </p>
-
-                <p className="text-[11px] text-slate-400 leading-tight mt-0.5">
-                  Previous AI analyses
-                </p>
-
-              </div>
-
-            </button>
-
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* ================================= */}
-          {/* HISTORY VIEW */}
-          {/* ================================= */}
+          <div className="p-3 rounded-xl bg-[#141927]/70 border border-white/[0.05] text-[11px] text-slate-400 leading-relaxed">
+            <p className="font-medium text-slate-300 mb-1">PostgreSQL Lexical RAG</p>
+            <p>
+              Answers are grounded in ranked document sections with page citations when available.
+            </p>
+          </div>
+        </aside>
 
-          {activeView === 'HISTORY' && (
-              <div className="space-y-3">
+        {/* Right Workspace Content */}
+        <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#111521]">
+          {/* Action Toolbar for Summary / Notes */}
+          {(activeView === 'SUMMARY' || activeView === 'DETAILED_NOTES') && (
+            <div className="px-4 sm:px-7 py-3 border-b border-white/[0.06] flex items-center justify-between gap-3 shrink-0 bg-[#121725]">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="text-sm font-semibold text-white">
+                  {activeView === 'SUMMARY' ? 'Executive Overview' : 'Detailed Notes'}
+                </h2>
+                {isLoading && streamingAction === activeView && (
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />
+                    Streaming
+                  </span>
+                )}
+                {activeIsStopped && (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                    Stopped early
+                  </span>
+                )}
+              </div>
 
-                <div className="flex items-center justify-between">
-
-                  <div>
-
-                    <p className="text-sm font-semibold text-slate-200">
-                      AI History
-                    </p>
-
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Previous analyses and questions for this document
-                    </p>
-
-                  </div>
-
+              <div className="flex items-center gap-2 shrink-0">
+                {activeDocText && !isLoading && (
                   <Button
-                      variant="outline"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleCopy(activeDocText, activeView)}
+                    leftIcon={
+                      copiedKey === activeView ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )
+                    }
+                  >
+                    {copiedKey === activeView ? 'Copied' : 'Copy'}
+                  </Button>
+                )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={isLoading}
+                  onClick={() => executeAi(activeView, { regenerate: true })}
+                  leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />}
+                >
+                  Regenerate
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Single Main Scrollable Canvas */}
+          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-7 py-5 custom-scrollbar">
+            {error && (
+              <div
+                role="alert"
+                className="mb-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-200 flex items-start justify-between gap-3 text-xs sm:text-sm"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+                {(activeView === 'SUMMARY' || activeView === 'DETAILED_NOTES') && !isLoading && (
+                  <button
+                    type="button"
+                    onClick={() => executeAi(activeView, { regenerate: true })}
+                    className="text-xs font-medium text-rose-200 underline shrink-0"
+                  >
+                    Retry
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* SUMMARY & DETAILED_NOTES */}
+            {(activeView === 'SUMMARY' || activeView === 'DETAILED_NOTES') && (
+              <>
+                {isLoading && !activeDocText ? (
+                  <div className="space-y-4 py-6">
+                    <div className="flex items-center gap-2.5 text-sm text-indigo-300">
+                      <Sparkles className="w-4 h-4 animate-pulse" />
+                      <span>
+                        {activeView === 'SUMMARY'
+                          ? 'Synthesizing executive overview...'
+                          : 'Structuring detailed notes...'}
+                      </span>
+                    </div>
+                    <div className="space-y-2.5">
+                      <div className="h-4 w-2/3 rounded bg-white/5 animate-pulse" />
+                      <div className="h-4 w-full rounded bg-white/5 animate-pulse" />
+                      <div className="h-4 w-5/6 rounded bg-white/5 animate-pulse" />
+                      <div className="h-4 w-3/4 rounded bg-white/5 animate-pulse" />
+                    </div>
+                  </div>
+                ) : activeDocText ? (
+                  <div className="space-y-4">
+                    {activeIsFallback && (
+                      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs flex items-center justify-between gap-2">
+                        <span>AI provider is temporarily unavailable or rate-limited.</span>
+                        <button
+                          type="button"
+                          onClick={() => executeAi(activeView, { regenerate: true })}
+                          className="underline font-medium shrink-0"
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    )}
+                    <MarkdownView content={activeDocText} />
+                  </div>
+                ) : (
+                  <div className="py-12 text-center space-y-3">
+                    <p className="text-sm text-slate-400">
+                      No analysis generated yet for this view.
+                    </p>
+                    <Button
+                      variant="primary"
                       size="sm"
-                      onClick={() =>
-                          loadHistory(
-                              file.id
-                          )
-                      }
-                      disabled={
-                        isHistoryLoading
-                      }
-                      leftIcon={
-                        <RefreshCw
-                            className={`w-3.5 h-3.5 ${
-                                isHistoryLoading
-                                    ? 'animate-spin'
-                                    : ''
-                            }`}
-                        />
-                      }
+                      onClick={() => executeAi(activeView, { regenerate: false })}
+                      leftIcon={<Sparkles className="w-4 h-4" />}
+                    >
+                      Generate {activeView === 'SUMMARY' ? 'Overview' : 'Detailed Notes'}
+                    </Button>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* CONVERSATIONAL Q&A */}
+            {activeView === 'QUESTION' && (
+              <div className="space-y-5">
+                {qaTurns.length === 0 ? (
+                  <div className="py-8 space-y-5">
+                    <div className="space-y-1.5">
+                      <h2 className="text-base font-semibold text-white">Ask this document</h2>
+                      <p className="text-xs sm:text-sm text-slate-400">
+                        Ask specific questions and receive answers grounded in ranked document sections.
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Suggested questions
+                      </p>
+                      <div className="flex flex-col gap-2">
+                        {SUGGESTED_QUESTIONS.map((q) => (
+                          <button
+                            key={q}
+                            type="button"
+                            disabled={isLoading}
+                            onClick={() => executeAi('QUESTION', { question: q })}
+                            className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#151A29] hover:bg-[#192033] border border-white/[0.07] text-left text-xs sm:text-sm text-slate-200 transition-colors"
+                          >
+                            <span>{q}</span>
+                            <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-5">
+                    {qaTurns.map((turn) => (
+                      <div key={turn.id} className="space-y-2.5">
+                        <div className="flex justify-end">
+                          <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-indigo-600/20 border border-indigo-500/30 px-4 py-2.5 text-xs sm:text-sm text-slate-100">
+                            {turn.question}
+                          </div>
+                        </div>
+                        <div className="rounded-2xl rounded-tl-sm bg-[#161B2A] border border-white/[0.07] p-4 space-y-2">
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                            <span className="inline-flex items-center gap-1.5 font-medium text-indigo-300">
+                              <Sparkles className="w-3.5 h-3.5" />
+                              CloudVault AI
+                              {turn.isStreaming && (
+                                <span className="text-indigo-400 animate-pulse">• Answering...</span>
+                              )}
+                              {turn.isStopped && (
+                                <span className="text-amber-300">• Stopped</span>
+                              )}
+                            </span>
+                            {turn.answer && !turn.isStreaming && (
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(turn.answer, turn.id)}
+                                className="inline-flex items-center gap-1 text-slate-400 hover:text-white transition-colors"
+                              >
+                                {copiedKey === turn.id ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-emerald-400" />
+                                    <span>Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3" />
+                                    <span>Copy</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
+                          {turn.answer ? (
+                            <MarkdownView content={turn.answer} />
+                          ) : (
+                            <div className="flex items-center gap-2 text-xs text-slate-400 py-1">
+                              <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
+                              <span>Searching relevant sections...</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ANALYSIS HISTORY */}
+            {activeView === 'HISTORY' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-white">Saved Analysis History</h2>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => loadHistory(file.id)}
+                    disabled={isHistoryLoading}
+                    leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isHistoryLoading ? 'animate-spin' : ''}`} />}
                   >
                     Refresh
                   </Button>
-
                 </div>
 
-                {isHistoryLoading && (
-                    <div className="p-6 rounded-xl bg-[#0F131F] border border-white/10 text-center">
-
-                      <RefreshCw className="w-5 h-5 mx-auto text-indigo-400 animate-spin" />
-
-                      <p className="text-xs text-slate-400 mt-2">
-                        Loading AI history...
-                      </p>
-
-                    </div>
-                )}
-
-                {!isHistoryLoading &&
-                    history.length === 0 && (
-                        <div className="p-8 rounded-xl border border-dashed border-white/10 text-center">
-
-                          <History className="w-7 h-7 mx-auto text-slate-500" />
-
-                          <p className="text-sm text-slate-300 mt-3">
-                            No AI history yet
-                          </p>
-
-                          <p className="text-xs text-slate-500 mt-1">
-                            Your summaries, notes, and questions will appear here.
-                          </p>
-
-                        </div>
-                    )}
-
-                {!isHistoryLoading &&
-                    history.length > 0 && (
-                        <div className="max-h-[48vh] overflow-y-auto custom-scrollbar space-y-2">
-
-                          {history.map(
-                              (item) => (
-                                  <button
-                                      key={item.id}
-                                      type="button"
-                                      onClick={() =>
-                                          handleHistoryClick(
-                                              item
-                                          )
-                                      }
-                                      className={`w-full text-left p-4 rounded-xl border transition-all ${
-                                          selectedHistoryId ===
-                                          item.id
-                                              ? 'bg-indigo-500/10 border-indigo-500/40'
-                                              : 'bg-[#0F121C] border-white/10 hover:border-white/20'
-                                      }`}
-                                  >
-
-                                    <div className="flex items-start justify-between gap-3">
-
-                                      <div className="flex items-center gap-2 min-w-0">
-
-                                        {item.action ===
-                                        'SUMMARY' ? (
-                                            <FileText className="w-4 h-4 text-indigo-400 shrink-0" />
-                                        ) : item.action ===
-                                        'DETAILED_NOTES' ? (
-                                            <ListFilter className="w-4 h-4 text-indigo-400 shrink-0" />
-                                        ) : (
-                                            <MessageSquare className="w-4 h-4 text-indigo-400 shrink-0" />
-                                        )}
-
-                                        <span className="text-xs font-semibold text-slate-200">
-                              {item.action ===
-                              'SUMMARY'
-                                  ? 'Executive Summary'
-                                  : item.action ===
-                                  'DETAILED_NOTES'
-                                      ? 'Detailed Notes'
-                                      : 'Question'}
-                            </span>
-
-                                      </div>
-
-                                      <span className="text-[10px] text-slate-500 shrink-0">
-                            {formatHistoryDate(
-                                item.createdAt
-                            )}
+                {isHistoryLoading && history.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-slate-400">Loading history...</div>
+                ) : history.length === 0 ? (
+                  <div className="py-12 text-center text-sm text-slate-400">
+                    No saved analyses for this document yet.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {history.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-xl bg-[#151A29] border border-white/[0.07] p-4 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 font-medium">
+                            {item.action}
                           </span>
-
-                                    </div>
-
-                                    {item.action ===
-                                        'QUESTION' &&
-                                        item.question && (
-                                            <p className="text-xs text-slate-300 mt-2 line-clamp-2">
-                                              {item.question}
-                                            </p>
-                                        )}
-
-                                    <p className="text-[11px] text-slate-500 mt-2 line-clamp-2">
-                                      {item.response}
-                                    </p>
-
-                                  </button>
-                              )
-                          )}
-
+                          <span className="inline-flex items-center gap-1 text-slate-400">
+                            <Clock className="w-3 h-3" />
+                            {formatHistoryTime(item.createdAt)}
+                          </span>
                         </div>
-                    )}
-
-              </div>
-          )}
-
-          {/* ================================= */}
-          {/* QUESTION INPUT */}
-          {/* ================================= */}
-
-          {activeView === 'QUESTION' && (
-              <div className="p-3.5 rounded-xl bg-[#0F121C] border border-white/10 space-y-2">
-
-                <label
-                    htmlFor="ai-question-input"
-                    className="text-xs font-medium text-slate-300 block"
-                >
-                  Ask a question about this document
-                </label>
-
-                <div className="flex gap-2">
-
-                  <input
-                      id="ai-question-input"
-                      type="text"
-                      value={question}
-                      onChange={(e) =>
-                          setQuestion(
-                              e.target.value
-                          )
-                      }
-                      onKeyDown={(e) => {
-                        if (
-                            e.key === 'Enter' &&
-                            !e.shiftKey
-                        ) {
-                          e.preventDefault();
-
-                          handleExecute(
-                              'QUESTION'
-                          );
-                        }
-                      }}
-                      disabled={isLoading}
-                      placeholder="e.g., What are the terms of termination or primary metrics?"
-                      className="flex-1 rounded-lg bg-[#141824] text-slate-100 placeholder:text-slate-500 text-sm py-2 px-3 border border-white/10 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/40 focus:outline-none transition-colors"
-                  />
-
-                  <Button
-                      variant="primary"
-                      onClick={() =>
-                          handleExecute(
-                              'QUESTION'
-                          )
-                      }
-                      isLoading={
-                        isLoading
-                      }
-                      disabled={
-                        !question.trim()
-                      }
-                      leftIcon={
-                        <Send className="w-3.5 h-3.5" />
-                      }
-                  >
-                    Ask
-                  </Button>
-
-                </div>
-              </div>
-          )}
-
-          {/* ================================= */}
-          {/* LOADING */}
-          {/* ================================= */}
-
-          {showStartingIndicator && (
-              <div className="p-5 rounded-xl bg-[#0F131F] border border-indigo-500/20 flex items-center gap-3.5">
-
-                <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center shrink-0 animate-spin">
-
-                  <Sparkles className="w-4 h-4" />
-
-                </div>
-
-                <div>
-
-                  <p className="text-sm font-medium text-slate-200">
-
-                    {activeView === 'SUMMARY' &&
-                        'Synthesizing document summary...'}
-
-                    {activeView ===
-                        'DETAILED_NOTES' &&
-                        'Generating structured breakdown & notes...'}
-
-                    {activeView ===
-                        'QUESTION' &&
-                        `Searching context to answer: "${lastQuestion || question}"...`}
-
-                  </p>
-
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Processing through RAG embedding and LLM analysis engine
-                  </p>
-
-                </div>
-
-              </div>
-          )}
-
-          {/* ================================= */}
-          {/* ERROR */}
-          {/* ================================= */}
-
-          {error &&
-              !isLoading && (
-                  <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 flex items-start gap-3">
-
-                    <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-
-                    <div className="flex-1 text-xs leading-relaxed">
-
-                      <p className="font-semibold text-rose-200">
-                        Analysis Error
-                      </p>
-
-                      <p className="mt-0.5 text-rose-300/90">
-                        {error}
-                      </p>
-
-                    </div>
-
-                  </div>
-              )}
-
-          {/* ================================= */}
-          {/* RESPONSE */}
-          {/* ================================= */}
-
-          {showResponsePanel && (
-              <div className="space-y-2">
-
-                <div className="flex items-center justify-between">
-
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-
-                {lastAction ===
-                    'SUMMARY' &&
-                    'Summary Output'}
-
-                {lastAction ===
-                    'DETAILED_NOTES' &&
-                    'Detailed Notes Output'}
-
-                {lastAction ===
-                    'QUESTION' &&
-                    `Answer for: "${lastQuestion}"`}
-
-                {isLoading && (
-                    <span className="inline-flex items-center gap-1.5 text-indigo-400 normal-case tracking-normal font-medium">
-
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />
-
-                    Streaming...
-
-                  </span>
-                )}
-
-              </span>
-
-                  <div className="flex items-center gap-2">
-
-                    {/* REFRESH */}
-                    {lastAction !==
-                        'QUESTION' &&
-                        !isLoading && (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={
-                                  handleRefresh
-                                }
-                                leftIcon={
-                                  <RefreshCw className="w-3.5 h-3.5" />
-                                }
-                            >
-                              Refresh
-                            </Button>
+                        {item.question && (
+                          <p className="text-xs font-medium text-slate-200 bg-white/[0.03] px-3 py-2 rounded-lg">
+                            Q: {item.question}
+                          </p>
                         )}
-
-                    {/* COPY */}
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={
-                          handleCopyResponse
-                        }
-                        leftIcon={
-                          copied ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                          )
-                        }
-                    >
-                      {copied
-                          ? 'Copied'
-                          : 'Copy'}
-                    </Button>
-
+                        <div className="max-h-60 overflow-y-auto pr-1 custom-scrollbar">
+                          <MarkdownView content={item.response} />
+                        </div>
+                      </div>
+                    ))}
                   </div>
-
-                </div>
-
-                <div
-                    ref={
-                      responseScrollRef
-                    }
-                    className="p-4 rounded-xl bg-[#0D101A] border border-white/10 max-h-[38vh] overflow-y-auto custom-scrollbar"
-                    aria-live="polite"
-                    aria-busy={
-                      isLoading
-                    }
-                >
-
-                  <div className="text-sm text-slate-200 leading-relaxed font-sans selection:bg-indigo-500/30 selection:text-white prose prose-invert max-w-none">
-
-                    <ReactMarkdown
-                        remarkPlugins={[
-                          remarkGfm,
-                        ]}
-                    >
-                      {response}
-                    </ReactMarkdown>
-
-                    {isLoading && (
-                        <span
-                            className="inline-block w-1.5 h-4 ml-0.5 align-text-bottom bg-indigo-400/80 animate-pulse"
-                            aria-hidden="true"
-                        />
-                    )}
-
-                  </div>
-
-                </div>
-
+                )}
               </div>
+            )}
+          </div>
+
+          {/* Bottom Q&A Input Composer */}
+          {activeView === 'QUESTION' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                executeAi('QUESTION', { question: questionInput });
+              }}
+              className="p-3 sm:p-4 border-t border-white/[0.08] bg-[#0D101A] shrink-0"
+            >
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={questionInput}
+                  onChange={(e) => setQuestionInput(e.target.value)}
+                  disabled={isLoading}
+                  placeholder="Ask a specific question about this document..."
+                  className="flex-1 min-w-0 rounded-xl bg-[#151A29] text-slate-100 placeholder:text-slate-500 text-xs sm:text-sm px-3.5 py-2.5 border border-white/10 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/40 focus:outline-none"
+                />
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  disabled={isLoading || !questionInput.trim()}
+                  leftIcon={<Send className="w-3.5 h-3.5" />}
+                >
+                  Ask
+                </Button>
+              </div>
+            </form>
           )}
-
-          {/* ================================= */}
-          {/* EMPTY STATE */}
-          {/* ================================= */}
-
-          {!response &&
-              !isLoading &&
-              !error &&
-              activeView !==
-              'QUESTION' &&
-              activeView !==
-              'HISTORY' && (
-
-                  <div className="p-6 rounded-xl border border-dashed border-white/10 text-center flex flex-col items-center justify-center">
-
-                    <Button
-                        variant="primary"
-                        onClick={() =>
-                            handleExecute(
-                                activeView
-                            )
-                        }
-                        leftIcon={
-                          <Sparkles className="w-4 h-4" />
-                        }
-                    >
-                      Run{' '}
-                      {activeView ===
-                      'SUMMARY'
-                          ? 'Summary'
-                          : 'Detailed Notes'}
-                    </Button>
-
-                    <p className="text-xs text-slate-400 mt-2">
-                      Click to initiate AI processing on this document
-                    </p>
-
-                  </div>
-              )}
-
-        </div>
-
-      </Modal>
+        </section>
+      </div>
+    </dialog>
   );
 };

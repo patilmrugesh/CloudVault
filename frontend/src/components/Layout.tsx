@@ -101,16 +101,20 @@ export const Layout: React.FC = () => {
           })}
 
           <div className="pt-6 px-3 pb-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-            Architecture
+            Vault Security
           </div>
           <div className="px-3 py-2.5 rounded-lg bg-[#141824]/60 border border-white/[0.04] space-y-2 text-xs">
             <div className="flex items-center gap-2 text-slate-300">
-              <Layers className="w-3.5 h-3.5 text-blue-400" />
-              <span>MinIO Object Store</span>
+              <Shield className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+              <span>AES-256-GCM Encrypted</span>
             </div>
             <div className="flex items-center gap-2 text-slate-300">
-              <Database className="w-3.5 h-3.5 text-emerald-400" />
-              <span>PostgreSQL Metadata</span>
+              <Layers className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>SHA-256 Deduplication</span>
+            </div>
+            <div className="flex items-center gap-2 text-slate-300">
+              <Database className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              <span>PostgreSQL FTS AI</span>
             </div>
           </div>
         </div>

@@ -425,7 +425,7 @@ export const Dashboard: React.FC = () => {
                 </Badge>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Duplicate chunks are stored once in MinIO and referenced across files
+                Duplicate chunks are stored once in encrypted object storage and referenced across files
               </p>
             </div>
             <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hidden sm:block">
@@ -814,17 +814,19 @@ export const Dashboard: React.FC = () => {
                         {/* Actions */}
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1 justify-end">
-                            <IconButton
-                              variant="ghost"
-                              size="sm"
-                              icon={<Sparkles className="w-4 h-4 text-indigo-400" />}
-                              aria-label={`AI Intelligence analysis for ${file.fileName}`}
-                              title="AI Intelligence (Summary, Notes, Q&A)"
+                            <button
+                              type="button"
                               onClick={() => {
                                 setAiTargetFile(file);
                                 setIsAiModalOpen(true);
                               }}
-                            />
+                              aria-label={`Open Document Intelligence for ${file.fileName}`}
+                              title="Open Document Intelligence (Summary, Notes, Q&A)"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/25 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                            >
+                              <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                              <span className="hidden lg:inline">Analyze</span>
+                            </button>
 
                             <IconButton
                               variant="ghost"
@@ -876,6 +878,7 @@ export const Dashboard: React.FC = () => {
 
       {/* AI Document Modal */}
       <DocumentAiModal
+        key={aiTargetFile?.id ?? 'none'}
         isOpen={isAiModalOpen}
         onClose={() => setIsAiModalOpen(false)}
         file={aiTargetFile}
@@ -900,7 +903,7 @@ export const Dashboard: React.FC = () => {
               ?
             </p>
             <p className="mt-2 text-xs text-rose-300/90">
-              This will remove the file from MinIO object storage and purge its metadata. This action cannot be reversed.
+              This will remove the file from encrypted object storage and purge its metadata. This action cannot be reversed.
             </p>
           </div>
         }
