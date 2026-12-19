@@ -46,14 +46,27 @@ public class RagService {
     private final FileService fileService;
     private final boolean aiEnabled;
     private final String apiKey;
+    private final String modelName;
 
+    public RagService(
+            JdbcTemplate jdbcTemplate,
+            ChatModel chatModel,
+            RagIngestionService ragIngestionService,
+            FileService fileService,
+            boolean aiEnabled,
+            String apiKey) {
+        this(jdbcTemplate, chatModel, ragIngestionService, fileService, aiEnabled, apiKey, "openai/gpt-oss-20b");
+    }
+
+    @Autowired
     public RagService(
             JdbcTemplate jdbcTemplate,
             @Autowired(required = false) ChatModel chatModel,
             RagIngestionService ragIngestionService,
             FileService fileService,
             @Value("${app.ai.enabled:false}") boolean aiEnabled,
-            @Value("${spring.ai.openai.api-key:disabled}") String apiKey) {
+            @Value("${spring.ai.openai.api-key:disabled}") String apiKey,
+            @Value("${spring.ai.openai.chat.options.model:openai/gpt-oss-20b}") String modelName) {
 
         this.jdbcTemplate = jdbcTemplate;
         this.chatModel = chatModel;
@@ -61,6 +74,7 @@ public class RagService {
         this.fileService = fileService;
         this.aiEnabled = aiEnabled;
         this.apiKey = apiKey;
+        this.modelName = modelName;
     }
 
     private boolean isAiReady() {
@@ -73,11 +87,13 @@ public class RagService {
     }
 
     private Flux<String> streamWithGuards(String promptText, int maxTokens, double temperature) {
-        OpenAiChatOptions options = OpenAiChatOptions.builder()
+        OpenAiChatOptions.Builder optBuilder = OpenAiChatOptions.builder()
                 .maxTokens(maxTokens)
-                .temperature(temperature)
-                .build();
-        Prompt prompt = new Prompt(promptText, options);
+                .temperature(temperature);
+        if (modelName != null && !modelName.isBlank()) {
+            optBuilder.model(modelName);
+        }
+        Prompt prompt = new Prompt(promptText, optBuilder.build());
 
         ThinkTagFilter thinkFilter = new ThinkTagFilter();
         AtomicReference<String> finishReasonRef = new AtomicReference<>("");
