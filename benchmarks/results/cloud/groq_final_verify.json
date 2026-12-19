@@ -1,0 +1,39 @@
+{
+  "timestamp": "2026-12-19T11:06:40Z",
+  "backend": "https://cloudvault-backend-7yrd.onrender.com",
+  "frontendOrigin": "https://cloudvault-mrugesh.pages.dev",
+  "uploadStatus": 200,
+  "uploadLatencySeconds": 1.727,
+  "aiResults": {
+    "SUMMARY": {
+      "status": 200,
+      "accessControlAllowOrigin": "https://cloudvault-mrugesh.pages.dev",
+      "contentType": "text/event-stream",
+      "latencySeconds": 6.637,
+      "rawLength": 100,
+      "preview": "AI service is temporarily unavailable or rate-limited. Core file storage remains operational."
+    },
+    "DETAILED_NOTES": {
+      "status": 200,
+      "accessControlAllowOrigin": "https://cloudvault-mrugesh.pages.dev",
+      "contentType": "text/event-stream",
+      "latencySeconds": 1.2,
+      "rawLength": 100,
+      "preview": "AI service is temporarily unavailable or rate-limited. Core file storage remains operational."
+    },
+    "QUESTION": {
+      "status": 200,
+      "accessControlAllowOrigin": "https://cloudvault-mrugesh.pages.dev",
+      "contentType": "text/event-stream",
+      "latencySeconds": 0.451,
+      "rawLength": 100,
+      "preview": "AI service is temporarily unavailable or rate-limited. Core file storage remains operational."
+    }
+  },
+  "deleteStatus": 200,
+  "postHealth": {
+    "status": 200,
+    "body": "{\"status\":\"UP\"}",
+    "latencySeconds": 0.333
+  }
+}

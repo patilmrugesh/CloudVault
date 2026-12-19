@@ -1,7 +1,11 @@
 # CloudVault V5 — Final Release Report
 
 **Date:** December 19, 2026  
-**Final Status:** **PARTIALLY VERIFIED** *(Storage, security, PDF, deduplication, sharing, 1/10 MiB cloud transfers, and local V1–V3 benchmarks/tests **VERIFIED**; live Groq LLM response text pending final Render redeploy check)*
+**Final Status:** **PARTIALLY VERIFIED** *(Storage, security, PDF, deduplication, sharing, 1/10 MiB cloud transfers, post-AI Metaspace stability, and local V1–V3 benchmarks/tests **VERIFIED**; live Groq LLM text blocked — returned graceful fallback)*
+
+### Live Groq Final Verification (`2026-12-19T11:06Z`)
+- **Stability & CORS:** `SUMMARY` (`200`, `6.64s`), `DETAILED_NOTES` (`200`, `1.20s`), and `QUESTION` (`200`, `0.45s`) all returned `Access-Control-Allow-Origin: https://cloudvault-mrugesh.pages.dev` without crashing the JVM, and `GET /api/health` returned `200 {"status":"UP"}` (`0.33s`) afterward.
+- **Exact Blocker:** Groq returned the graceful fallback (`"AI service is temporarily unavailable or rate-limited. Core file storage remains operational."`) for all three actions (`benchmarks/results/cloud/groq_final_verify.json`). Release tag `v1.0.0` was **not** created; verify Render `AI_ENABLED`, `AI_BASE_URL=https://api.groq.com/openai/v1`, `AI_API_KEY`, `AI_MODEL`, and Render logs for the upstream Groq status code.
 
 ---
 

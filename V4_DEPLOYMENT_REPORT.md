@@ -1,7 +1,7 @@
 # CloudVault V4 — Live Cloud Deployment & Verification Report
 
 **Date:** December 19, 2026  
-**Verdict:** **PARTIALLY VERIFIED (DEPLOYED)** — Core storage, PDF, security, dedup, share, delete, and 1/10 MiB cloud transfers **VERIFIED**; live Groq AI inference returned graceful fallback (awaiting Render redeploy with `AI_BASE_URL=https://api.groq.com/openai/v1` alignment).
+**Verdict:** **PARTIALLY VERIFIED (DEPLOYED)** — Core storage, PDF, security, dedup, share, delete, 1/10 MiB cloud transfers, and post-AI Metaspace stability (`200 UP`) **VERIFIED**; live Groq AI requests returned HTTP `200` SSE graceful fallback instead of LLM text (exact blocker documented below).
 
 ---
 
@@ -63,3 +63,6 @@
 1. **Render Free Tier 0.1 CPU & 15-Min Idle Sleep:** Expect ~45–60s cold start after inactivity; large 50 MiB multi-chunk transfers can hit Render proxy/CPU limits.
 2. **Groq Live Inference:** Confirm `AI_BASE_URL=https://api.groq.com/openai/v1` (or `https://api.groq.com/openai` depending on Spring AI `OpenAiApi` completions-path) on Render after latest deploy.
 3. **Browser Automation:** Chrome DevTools MCP was not enabled on the local host; frontend was verified via `npm run lint`, `npm run build`, user manual upload test, and live Render CORS headers.
+4. **Live Groq Verification (`2026-12-19T11:06Z`, `benchmarks/results/cloud/groq_final_verify.json`):**
+   - Synthetic PDF (`ID: 23`) uploaded (`200`, `1.73s`), tested with `SUMMARY` (`200`, `6.64s`), `DETAILED_NOTES` (`200`, `1.20s`), and `QUESTION` (`200`, `0.45s`), all returning `Access-Control-Allow-Origin: https://cloudvault-mrugesh.pages.dev`, followed by file deletion (`200`) and `/api/health` (`200 {"status":"UP"}`, `0.33s`) — **confirming the Metaspace OOM crash is resolved**.
+   - **Exact Blocker:** All three AI endpoints returned the graceful fallback SSE message (`"AI service is temporarily unavailable or rate-limited. Core file storage remains operational."`) rather than Groq-generated text. Check Render environment variables (`AI_ENABLED=true`, `AI_BASE_URL=https://api.groq.com/openai/v1`, `AI_API_KEY`, `AI_MODEL`) and Render runtime logs for the exact upstream HTTP status from Groq.
