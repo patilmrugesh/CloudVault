@@ -344,6 +344,31 @@ public class FileService {
         }
     }
 
+    /**
+     * Streams a byte range [rangeStart, rangeEnd] across encrypted 2 MiB chunks,
+     * keeping JVM heap bounded to a single decrypted chunk at a time.
+     */
+    public void streamChunkRange(
+            List<ChunkLocationProjection> chunks,
+            long rangeStart,
+            long rangeEnd,
+            OutputStream outputStream) throws Exception {
+        int firstChunk = (int) (rangeStart / CHUNK_SIZE);
+        int lastChunk = (int) (rangeEnd / CHUNK_SIZE);
+
+        for (int i = firstChunk; i <= lastChunk && i < chunks.size(); i++) {
+            byte[] plaintext = deduplicationService.retrieveDecryptedChunkByKey(
+                    chunks.get(i).getMinioObjectKey());
+            long chunkGlobalStart = (long) i * CHUNK_SIZE;
+            int offsetInChunk = (int) Math.max(0, rangeStart - chunkGlobalStart);
+            int endInChunk = (int) Math.min(plaintext.length, (rangeEnd - chunkGlobalStart) + 1);
+            if (endInChunk > offsetInChunk) {
+                outputStream.write(plaintext, offsetInChunk, endInChunk - offsetInChunk);
+            }
+        }
+        outputStream.flush();
+    }
+
     private CompletableFuture<byte[]> submitChunkFetch(ChunkLocationProjection chunk) {
         return CompletableFuture.supplyAsync(() -> {
             try {

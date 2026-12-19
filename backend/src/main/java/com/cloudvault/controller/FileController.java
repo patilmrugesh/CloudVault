@@ -1,10 +1,12 @@
 package com.cloudvault.controller;
 
 import com.cloudvault.model.FileMetadata;
+import com.cloudvault.service.FileCapabilityService;
 import com.cloudvault.service.FileService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -98,6 +100,129 @@ public class FileController {
         } catch (Exception e) {
             log.error("Download failed for fileId={}", id, e);
             return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    @GetMapping("/preview/{id}")
+    public ResponseEntity<StreamingResponseBody> previewFile(
+            @PathVariable Long id,
+            @RequestHeader(value = HttpHeaders.RANGE, required = false) String rangeHeader,
+            Principal principal) {
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        try {
+            String username = principal.getName();
+            FileService.DownloadPlan plan = fileService.prepareDownload(id, username);
+            FileMetadata metadata = plan.metadata();
+
+            String safeMime = FileCapabilityService.resolveSafePreviewContentType(
+                    metadata.getContentType(), metadata.getFileName());
+            if (safeMime == null) {
+                return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).build();
+            }
+
+            MediaType mediaType = MediaType.parseMediaType(safeMime);
+            String safeName = (metadata.getFileName() != null ? metadata.getFileName() : "file")
+                    .replaceAll("[\\r\\n\"\\\\]", "_");
+            long totalSize = metadata.getFileSize() != null ? metadata.getFileSize() : 0L;
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(mediaType);
+            headers.set(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + safeName + "\"");
+            headers.set("X-Content-Type-Options", "nosniff");
+            headers.set(HttpHeaders.CACHE_CONTROL, "private, no-store, no-cache, must-revalidate");
+            headers.set(HttpHeaders.PRAGMA, "no-cache");
+            headers.set("Content-Security-Policy",
+                    "default-src 'none'; img-src 'self' blob:; media-src 'self' blob:; style-src 'unsafe-inline'; sandbox");
+            headers.set(HttpHeaders.ACCEPT_RANGES, "bytes");
+
+            if (rangeHeader != null && !rangeHeader.isBlank() && totalSize > 0) {
+                long[] range = parseByteRange(rangeHeader, totalSize);
+                if (range == null) {
+                    return ResponseEntity.status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                            .header(HttpHeaders.CONTENT_RANGE, "bytes */" + totalSize)
+                            .build();
+                }
+                long start = range[0];
+                long end = range[1];
+                long contentLength = end - start + 1;
+                headers.set(HttpHeaders.CONTENT_RANGE, "bytes " + start + "-" + end + "/" + totalSize);
+                headers.setContentLength(contentLength);
+
+                StreamingResponseBody rangeStream = outputStream -> {
+                    try {
+                        fileService.streamChunkRange(plan.chunks(), start, end, outputStream);
+                    } catch (IOException ioe) {
+                        log.warn("Preview range stream interrupted for fileId={}: {}", id, ioe.getMessage());
+                        throw ioe;
+                    } catch (Exception e) {
+                        log.error("Preview range streaming error for fileId={}", id, e);
+                        throw new IOException("Preview streaming failed for fileId=" + id, e);
+                    }
+                };
+                return new ResponseEntity<>(rangeStream, headers, HttpStatus.PARTIAL_CONTENT);
+            }
+
+            if (totalSize > 0) {
+                headers.setContentLength(totalSize);
+            }
+
+            StreamingResponseBody stream = outputStream -> {
+                try {
+                    fileService.streamChunks(plan.chunks(), outputStream);
+                } catch (IOException ioe) {
+                    log.warn("Preview stream interrupted for fileId={}: {}", id, ioe.getMessage());
+                    throw ioe;
+                } catch (Exception e) {
+                    log.error("Preview streaming error for fileId={}", id, e);
+                    throw new IOException("Preview streaming failed for fileId=" + id, e);
+                }
+            };
+            return new ResponseEntity<>(stream, headers, HttpStatus.OK);
+
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (RuntimeException e) {
+            if (e.getMessage() != null && e.getMessage().contains("not found")) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+            }
+            log.error("Preview failed for fileId={}", id, e);
+            return ResponseEntity.internalServerError().build();
+        } catch (Exception e) {
+            log.error("Preview failed for fileId={}", id, e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    private long[] parseByteRange(String header, long totalSize) {
+        if (!header.startsWith("bytes=") || header.contains(",")) {
+            return null;
+        }
+        String spec = header.substring("bytes=".length()).trim();
+        int dash = spec.indexOf('-');
+        if (dash < 0) return null;
+        String startStr = spec.substring(0, dash).trim();
+        String endStr = spec.substring(dash + 1).trim();
+        try {
+            long start;
+            long end;
+            if (startStr.isEmpty()) {
+                long suffixLen = Long.parseLong(endStr);
+                if (suffixLen <= 0) return null;
+                start = Math.max(0, totalSize - suffixLen);
+                end = totalSize - 1;
+            } else {
+                start = Long.parseLong(startStr);
+                end = endStr.isEmpty() ? totalSize - 1 : Math.min(totalSize - 1, Long.parseLong(endStr));
+            }
+            if (start < 0 || end < start || start >= totalSize) {
+                return null;
+            }
+            return new long[]{start, end};
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
