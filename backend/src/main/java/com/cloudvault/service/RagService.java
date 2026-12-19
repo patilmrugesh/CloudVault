@@ -50,6 +50,12 @@ public class RagService {
     private final String modelName;
     private final String baseUrl;
 
+    @Autowired(required = false)
+    private PiiRedactionService piiRedactionService;
+
+    @Autowired(required = false)
+    private AiConsentService aiConsentService;
+
     public RagService(
             JdbcTemplate jdbcTemplate,
             ChatModel chatModel,
@@ -420,6 +426,14 @@ public class RagService {
         return boundContext(sb.toString(), maxChars);
     }
 
+    private String applyPrivacyRedaction(String text, boolean redactPii) {
+        if (!redactPii || text == null || text.isEmpty()) {
+            return text != null ? text : "";
+        }
+        PiiRedactionService redactor = this.piiRedactionService != null ? this.piiRedactionService : new PiiRedactionService();
+        return redactor.redact(text);
+    }
+
     // =========================================================
     // STREAMING QUESTION
     // =========================================================
@@ -431,12 +445,14 @@ public class RagService {
             }
             Long parsedId = Long.valueOf(fileId);
             fileService.verifyOwnership(parsedId, username);
+            boolean redactPii = aiConsentService == null || aiConsentService.requireAiAuthorized(parsedId, username).piiRedactionEnabled();
             ragIngestionService.ensureIndexed(parsedId, username);
 
-            String context = retrieveContext(fileId, question);
+            String context = applyPrivacyRedaction(retrieveContext(fileId, question), redactPii);
             if (context.isBlank()) {
                 return Flux.just("I don't have enough information in the document to answer this question.");
             }
+            String safeQuestion = applyPrivacyRedaction(question, redactPii);
 
             String prompt = """
                     You are CloudVault AI, an accurate document question-answering assistant.
@@ -457,10 +473,12 @@ public class RagService {
 
                     USER QUESTION:
                     %s
-                    """.formatted(context, question);
+                    """.formatted(context, safeQuestion);
 
             log.debug("AI Q&A request for file {}, prompt chars={}", fileId, prompt.length());
             return streamWithGuards(prompt, 800, 0.15);
+        } catch (AiPrivacyException e) {
+            return Flux.error(e);
         } catch (Exception e) {
             return Flux.error(e);
         }
@@ -477,9 +495,11 @@ public class RagService {
             }
             Long parsedId = Long.valueOf(fileId);
             fileService.verifyOwnership(parsedId, username);
+            boolean redactPii = aiConsentService == null || aiConsentService.requireAiAuthorized(parsedId, username).piiRedactionEnabled();
             ragIngestionService.ensureIndexed(parsedId, username);
 
-            String context = retrieveRepresentativeContext(fileId, MAX_SUMMARY_CONTEXT_CHARS);
+            String context = applyPrivacyRedaction(
+                    retrieveRepresentativeContext(fileId, MAX_SUMMARY_CONTEXT_CHARS), redactPii);
             if (context.isBlank()) {
                 return Flux.just("I don't have enough information in the document.");
             }
@@ -520,9 +540,11 @@ public class RagService {
             }
             Long parsedId = Long.valueOf(fileId);
             fileService.verifyOwnership(parsedId, username);
+            boolean redactPii = aiConsentService == null || aiConsentService.requireAiAuthorized(parsedId, username).piiRedactionEnabled();
             ragIngestionService.ensureIndexed(parsedId, username);
 
-            String context = retrieveRepresentativeContext(fileId, MAX_NOTES_CONTEXT_CHARS);
+            String context = applyPrivacyRedaction(
+                    retrieveRepresentativeContext(fileId, MAX_NOTES_CONTEXT_CHARS), redactPii);
             if (context.isBlank()) {
                 return Flux.just("I don't have enough information in the document.");
             }
