@@ -1,5 +1,6 @@
 package com.cloudvault.model;
 
+import com.cloudvault.service.FileCapabilityService;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
@@ -63,6 +64,16 @@ public class FileMetadata {
     @Transient
     public String getOwnerUsername() {
         return owner != null ? owner.getUsername() : null;
+    }
+
+    @Transient
+    public boolean isAiSupported() {
+        return FileCapabilityService.isAiSupported(contentType, fileName);
+    }
+
+    @Transient
+    public String getPreviewCategory() {
+        return FileCapabilityService.resolvePreviewCategory(contentType, fileName).name();
     }
 
     @PrePersist

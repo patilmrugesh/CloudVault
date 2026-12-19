@@ -114,12 +114,13 @@ public class RagIngestionService {
 
         List<ExtractedPage> pages = documentExtractionService.extractDocumentPages(
                 fileBytes,
-                metadata.getContentType()
+                metadata.getContentType(),
+                metadata.getFileName()
         );
 
         List<StructuredChunk> chunks = createStructuredChunks(pages, TARGET_CHUNK_CHARS, CHUNK_OVERLAP_CHARS);
         if (chunks.isEmpty()) {
-            throw new IllegalArgumentException("No readable text found in the document");
+            throw new NoReadableTextException("No readable text found in the document");
         }
 
         jdbcTemplate.update(

@@ -16,7 +16,11 @@ public class DocumentExtractionService {
     public record ExtractedPage(int pageNumber, String text) {}
 
     public String extractText(byte[] fileBytes, String contentType) throws IOException {
-        List<ExtractedPage> pages = extractDocumentPages(fileBytes, contentType);
+        return extractText(fileBytes, contentType, null);
+    }
+
+    public String extractText(byte[] fileBytes, String contentType, String fileName) throws IOException {
+        List<ExtractedPage> pages = extractDocumentPages(fileBytes, contentType, fileName);
         StringBuilder sb = new StringBuilder();
         for (ExtractedPage page : pages) {
             if (!page.text().isBlank()) {
@@ -30,16 +34,19 @@ public class DocumentExtractionService {
     }
 
     public List<ExtractedPage> extractDocumentPages(byte[] fileBytes, String contentType) throws IOException {
-        if ("application/pdf".equalsIgnoreCase(contentType)) {
+        return extractDocumentPages(fileBytes, contentType, null);
+    }
+
+    public List<ExtractedPage> extractDocumentPages(
+            byte[] fileBytes, String contentType, String fileName) throws IOException {
+        if ("application/pdf".equalsIgnoreCase(contentType)
+                || (fileName != null && fileName.toLowerCase().endsWith(".pdf"))) {
             return extractPdfPages(fileBytes);
         }
-        if ("text/plain".equalsIgnoreCase(contentType)
-                || (contentType != null && contentType.toLowerCase().startsWith("text/"))) {
+        if (FileCapabilityService.isAiSupported(contentType, fileName)) {
             return List.of(new ExtractedPage(1, new String(fileBytes, StandardCharsets.UTF_8)));
         }
-        throw new IllegalArgumentException(
-                "Unsupported document type: " + contentType
-        );
+        throw new IllegalArgumentException("Unsupported document type: " + contentType);
     }
 
     private List<ExtractedPage> extractPdfPages(byte[] fileBytes) throws IOException {

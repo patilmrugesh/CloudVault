@@ -477,6 +477,8 @@ public class RagService {
 
             log.debug("AI Q&A request for file {}, prompt chars={}", fileId, prompt.length());
             return streamWithGuards(prompt, 800, 0.15);
+        } catch (NoReadableTextException e) {
+            return Flux.just("This document appears to be a scanned PDF or contains no extractable text. AI analysis requires selectable text.");
         } catch (AiPrivacyException e) {
             return Flux.error(e);
         } catch (Exception e) {
@@ -524,6 +526,8 @@ public class RagService {
 
             log.debug("AI summary request for file {}, prompt chars={}", fileId, prompt.length());
             return streamWithGuards(prompt, 900, 0.2);
+        } catch (NoReadableTextException e) {
+            return Flux.just("This document appears to be a scanned PDF or contains no extractable text. AI analysis requires selectable text.");
         } catch (Exception e) {
             return Flux.error(e);
         }
@@ -570,6 +574,8 @@ public class RagService {
 
             log.debug("AI detailed notes request for file {}, prompt chars={}", fileId, prompt.length());
             return streamWithGuards(prompt, 1400, 0.2);
+        } catch (NoReadableTextException e) {
+            return Flux.just("This document appears to be a scanned PDF or contains no extractable text. AI analysis requires selectable text.");
         } catch (Exception e) {
             return Flux.error(e);
         }

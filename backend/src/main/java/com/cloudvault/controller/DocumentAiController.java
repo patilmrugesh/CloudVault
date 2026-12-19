@@ -2,9 +2,11 @@ package com.cloudvault.controller;
 
 import com.cloudvault.dto.DocumentAiRequest;
 import com.cloudvault.entity.AiHistory;
+import com.cloudvault.model.FileMetadata;
 import com.cloudvault.service.AiConsentService;
 import com.cloudvault.service.AiHistoryService;
 import com.cloudvault.service.AiPrivacyException;
+import com.cloudvault.service.FileCapabilityService;
 import com.cloudvault.service.FileService;
 import com.cloudvault.service.RagService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,6 +86,12 @@ public class DocumentAiController {
         String username = principal.getName();
         try {
             fileService.verifyOwnership(parsedFileId, username);
+            FileMetadata metadata = fileService.getFileMetadata(parsedFileId);
+            if (!FileCapabilityService.isAiSupported(metadata.getContentType(), metadata.getFileName())) {
+                return ResponseEntity.status(415).body(Flux.just(
+                        "UNSUPPORTED_AI_FILE_TYPE: AI analysis is not currently available for this file type. You can still preview, download and share this file."
+                ));
+            }
             if (aiConsentService != null) {
                 aiConsentService.requireAiAuthorized(parsedFileId, username);
             }
