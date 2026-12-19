@@ -83,32 +83,40 @@ function isServiceFallback(text: string): boolean {
 const MarkdownView: React.FC<{ content: string }> = ({ content }) => {
   const sanitized = cleanAiDisplayText(content);
   return (
-    <div className="prose-invert max-w-none text-slate-200 text-sm leading-7 space-y-3">
+    <div className="max-w-none text-[var(--cv-text)] text-sm leading-7 space-y-3">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
           h1: ({ children }) => (
-            <h2 className="text-lg font-semibold text-white tracking-tight mt-5 mb-2 pb-1.5 border-b border-white/10 first:mt-0">
+            <h2 className="text-lg font-semibold text-[var(--cv-text)] tracking-tight mt-5 mb-2 pb-1.5 border-b border-[var(--cv-border)] first:mt-0">
               {children}
             </h2>
           ),
           h2: ({ children }) => (
-            <h3 className="text-base font-semibold text-white tracking-tight mt-5 mb-2 first:mt-0">
+            <h3 className="text-base font-semibold text-[var(--cv-text)] tracking-tight mt-5 mb-2 first:mt-0">
               {children}
             </h3>
           ),
           h3: ({ children }) => (
-            <h4 className="text-sm font-semibold text-indigo-300 mt-4 mb-1.5 first:mt-0">
+            <h4 className="text-sm font-semibold text-[var(--cv-accent-text)] mt-4 mb-1.5 first:mt-0">
               {children}
             </h4>
           ),
-          p: ({ children }) => <p className="text-slate-200 leading-relaxed my-2.5">{children}</p>,
-          ul: ({ children }) => <ul className="list-disc pl-5 space-y-1.5 my-2.5 text-slate-200">{children}</ul>,
-          ol: ({ children }) => <ol className="list-decimal pl-5 space-y-1.5 my-2.5 text-slate-200">{children}</ol>,
+          p: ({ children }) => (
+            <p className="text-[var(--cv-text)] leading-relaxed my-2.5">{children}</p>
+          ),
+          ul: ({ children }) => (
+            <ul className="list-disc pl-5 space-y-1.5 my-2.5 text-[var(--cv-text)]">{children}</ul>
+          ),
+          ol: ({ children }) => (
+            <ol className="list-decimal pl-5 space-y-1.5 my-2.5 text-[var(--cv-text)]">{children}</ol>
+          ),
           li: ({ children }) => <li className="leading-relaxed">{children}</li>,
-          strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
+          strong: ({ children }) => (
+            <strong className="font-semibold text-[var(--cv-text)]">{children}</strong>
+          ),
           blockquote: ({ children }) => (
-            <blockquote className="border-l-2 border-indigo-400/70 bg-indigo-500/[0.07] pl-4 pr-3 py-2 my-3 rounded-r-lg text-slate-300 text-xs sm:text-sm">
+            <blockquote className="border-l-2 border-[var(--cv-accent)] bg-[var(--cv-accent-soft)] pl-4 pr-3 py-2 my-3 rounded-r-lg text-[var(--cv-text-secondary)] text-xs sm:text-sm">
               {children}
             </blockquote>
           ),
@@ -116,51 +124,59 @@ const MarkdownView: React.FC<{ content: string }> = ({ content }) => {
             const isBlock = Boolean(className && className.startsWith('language-'));
             if (isBlock) {
               return (
-                <code className="block font-mono text-xs text-slate-200 whitespace-pre-wrap break-words">
+                <code className="block font-mono text-xs text-[var(--cv-text)] whitespace-pre-wrap break-words">
                   {children}
                 </code>
               );
             }
             return (
-              <code className="px-1.5 py-0.5 rounded bg-white/10 text-indigo-200 font-mono text-xs">
+              <code className="px-1.5 py-0.5 rounded bg-[var(--cv-surface-subtle)] text-[var(--cv-accent-text)] font-mono text-xs">
                 {children}
               </code>
             );
           },
           pre: ({ children }) => (
-            <pre className="p-3.5 rounded-xl bg-[#0B0E17] border border-white/10 overflow-x-auto my-3">
+            <pre className="p-3.5 rounded-xl bg-[var(--cv-surface-subtle)] border border-[var(--cv-border)] overflow-x-auto my-3">
               {children}
             </pre>
           ),
           table: ({ children }) => (
-            <div className="my-3 overflow-x-auto rounded-xl border border-white/10">
+            <div className="my-3 overflow-x-auto rounded-xl border border-[var(--cv-border)]">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">{children}</table>
             </div>
           ),
-          thead: ({ children }) => <thead className="bg-[#0E121D] text-slate-300">{children}</thead>,
+          thead: ({ children }) => (
+            <thead className="bg-[var(--cv-surface-subtle)] text-[var(--cv-text-secondary)]">
+              {children}
+            </thead>
+          ),
           th: ({ children }) => (
-            <th className="py-2 px-3 font-semibold border-b border-white/10 whitespace-nowrap">{children}</th>
+            <th className="py-2 px-3 font-semibold border-b border-[var(--cv-border)] whitespace-nowrap">
+              {children}
+            </th>
           ),
           td: ({ children }) => (
-            <td className="py-2 px-3 border-b border-white/5 text-slate-300 align-top">{children}</td>
+            <td className="py-2 px-3 border-b border-[var(--cv-border)] text-[var(--cv-text)] align-top">
+              {children}
+            </td>
           ),
           a: ({ href, children }) => {
             const safeHref = href && /^https?:\/\//i.test(href) ? href : undefined;
             if (!safeHref) {
-              return <span className="text-slate-300 underline">{children}</span>;
+              return <span className="underline">{children}</span>;
             }
             return (
               <a
                 href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2"
+                className="text-[var(--cv-accent-text)] hover:underline underline-offset-2"
               >
                 {children}
               </a>
             );
           },
-          hr: () => <hr className="border-white/10 my-4" />,
+          hr: () => <hr className="border-[var(--cv-border)] my-4" />,
         }}
       >
         {sanitized}
@@ -204,15 +220,12 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
     onClose();
   }, [cancelActiveStream, onClose]);
 
-  // Sync native <dialog> open/close state
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (isOpen && file) {
-      if (!dialog.open) {
-        dialog.showModal();
-      }
+      if (!dialog.open) dialog.showModal();
     } else if (dialog.open) {
       dialog.close();
     }
@@ -389,7 +402,6 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
           );
         }
 
-        // Refresh history in background so Analysis History stays current
         loadHistory(file.id).catch(() => {});
       } catch (err: unknown) {
         if (currentRequestId !== requestIdRef.current) return;
@@ -435,7 +447,6 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
     [file, cancelActiveStream, loadHistory]
   );
 
-  // Initialize workspace when opening a file
   useEffect(() => {
     if (!isOpen || !file) return;
 
@@ -457,7 +468,6 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
     };
   }, [isOpen, file, loadHistory, executeAi]);
 
-  // Auto-scroll reading canvas during streaming
   useEffect(() => {
     if (isLoading && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -490,7 +500,7 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
       toast.success('Copied to clipboard');
       window.setTimeout(() => setCopiedKey(null), 1800);
     } catch {
-      toast.error('Unable to copy to clipboard');
+      toast.error('Unable to copy');
     }
   };
 
@@ -537,23 +547,22 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
         handleClose();
       }}
       onClick={(e) => {
-        if (e.target === dialogRef.current) {
-          handleClose();
-        }
+        if (e.target === dialogRef.current) handleClose();
       }}
-      className="m-auto w-screen h-[100dvh] max-w-none max-h-none md:w-[94vw] md:max-w-5xl md:h-[86vh] md:rounded-2xl bg-[#111521] text-slate-100 border-0 md:border md:border-white/10 shadow-2xl shadow-black/80 p-0 overflow-hidden open:flex flex-col"
+      className="m-auto w-screen h-[100dvh] max-w-none max-h-none md:w-[94vw] md:max-w-5xl md:h-[86vh] md:rounded-2xl bg-[var(--cv-surface)] text-[var(--cv-text)] border-0 md:border md:border-[var(--cv-border)] p-0 overflow-hidden open:flex flex-col"
+      style={{ boxShadow: 'var(--cv-shadow-lg)' }}
     >
-      {/* Mobile & Compact Header */}
-      <header className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] bg-[#0D101A] flex items-center justify-between gap-3 shrink-0">
+      {/* Top Header */}
+      <header className="px-4 sm:px-6 py-3.5 border-b border-[var(--cv-border)] bg-[var(--cv-surface)] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-400 border border-indigo-500/25 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[var(--cv-accent-soft)] text-[var(--cv-accent-text)] flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h1 id={titleId} className="text-sm sm:text-base font-semibold text-white truncate">
+            <h1 id={titleId} className="text-sm sm:text-base font-semibold text-[var(--cv-text)] truncate">
               Document Intelligence
             </h1>
-            <div className="flex items-center gap-2 text-xs text-slate-400">
+            <div className="flex items-center gap-2 text-xs text-[var(--cv-text-secondary)]">
               <span className="truncate max-w-[180px] sm:max-w-md" title={file.fileName}>
                 {truncateFileName(file.fileName, 44)}
               </span>
@@ -577,7 +586,7 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
           <button
             type="button"
             onClick={handleClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            className="p-2 rounded-lg text-[var(--cv-text-muted)] hover:text-[var(--cv-text)] hover:bg-[var(--cv-surface-hover)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cv-accent)]"
             aria-label="Close Document Intelligence"
           >
             <X className="w-5 h-5" />
@@ -588,7 +597,7 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
       {/* Mobile Horizontal Tabs */}
       <nav
         aria-label="Analysis modes"
-        className="md:hidden flex items-center gap-1.5 px-3 py-2.5 border-b border-white/[0.08] bg-[#0F131E] overflow-x-auto shrink-0"
+        className="md:hidden flex items-center gap-1.5 px-3 py-2 border-b border-[var(--cv-border)] bg-[var(--cv-surface-subtle)] overflow-x-auto shrink-0"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -601,8 +610,8 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
               onClick={() => handleSelectTab(item.id)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors shrink-0 ${
                 active
-                  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/35'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border border-transparent'
+                  ? 'bg-[var(--cv-surface)] text-[var(--cv-accent-text)] border border-[var(--cv-border)] shadow-xs'
+                  : 'text-[var(--cv-text-secondary)] hover:text-[var(--cv-text)]'
               } disabled:opacity-50`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -612,40 +621,37 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
         })}
       </nav>
 
-      {/* Main Split Workspace */}
+      {/* Split Workspace */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Desktop Left Rail */}
-        <aside className="hidden md:flex w-64 lg:w-72 border-r border-white/[0.08] bg-[#0E121C] flex-col justify-between p-4 shrink-0 overflow-y-auto">
+        <aside className="hidden md:flex w-64 lg:w-72 border-r border-[var(--cv-border)] bg-[var(--cv-surface-subtle)] flex-col justify-between p-4 shrink-0 overflow-y-auto">
           <div className="space-y-5">
-            {/* Document Metadata Card */}
-            <div className="p-3.5 rounded-xl bg-[#141927] border border-white/[0.06] space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-200">
-                <BookOpen className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            {/* Document Info */}
+            <div className="p-3.5 rounded-xl bg-[var(--cv-surface)] border border-[var(--cv-border)] space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-medium text-[var(--cv-text)]">
+                <BookOpen className="w-3.5 h-3.5 text-[var(--cv-accent-text)] shrink-0" />
                 <span className="truncate" title={file.fileName}>
                   {file.fileName}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-400 pt-1 border-t border-white/5">
+              <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--cv-text-secondary)] pt-2 border-t border-[var(--cv-border)]">
                 <div>
-                  <span className="block text-slate-500">Size</span>
-                  <span className="font-mono text-slate-300">{formatBytes(file.fileSize)}</span>
+                  <span className="block text-[var(--cv-text-muted)]">Size</span>
+                  <span className="font-mono text-[var(--cv-text)]">{formatBytes(file.fileSize)}</span>
                 </div>
                 <div>
-                  <span className="block text-slate-500">Uploaded</span>
-                  <span className="text-slate-300">{formatDate(file.uploadDate)}</span>
+                  <span className="block text-[var(--cv-text-muted)]">Uploaded</span>
+                  <span className="text-[var(--cv-text)]">{formatDate(file.uploadDate)}</span>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-emerald-400/90 pt-1">
+              <div className="flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400 pt-0.5">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Encrypted &amp; owner-verified</span>
+                <span>Owner-verified access</span>
               </div>
             </div>
 
-            {/* Navigation Modes */}
+            {/* Navigation */}
             <div className="space-y-1">
-              <div className="px-2 pb-1 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Workspace Views
-              </div>
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeView === item.id;
@@ -657,16 +663,20 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
                     onClick={() => handleSelectTab(item.id)}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-colors text-left ${
                       active
-                        ? 'bg-indigo-500/15 text-white border border-indigo-500/35'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] border border-transparent'
+                        ? 'bg-[var(--cv-surface)] text-[var(--cv-text)] border border-[var(--cv-border)] shadow-xs'
+                        : 'text-[var(--cv-text-secondary)] hover:text-[var(--cv-text)] hover:bg-[var(--cv-surface-hover)] border border-transparent'
                     } disabled:opacity-50`}
                   >
                     <span className="flex items-center gap-2.5">
-                      <Icon className={`w-4 h-4 ${active ? 'text-indigo-400' : 'text-slate-400'}`} />
+                      <Icon
+                        className={`w-4 h-4 ${
+                          active ? 'text-[var(--cv-accent-text)]' : 'text-[var(--cv-text-muted)]'
+                        }`}
+                      />
                       <span>{item.label}</span>
                     </span>
                     {item.id === 'HISTORY' && history.length > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-[10px] text-slate-300 font-mono">
+                      <span className="px-1.5 py-0.5 rounded-md bg-[var(--cv-surface-subtle)] text-[10px] text-[var(--cv-text-secondary)] font-mono border border-[var(--cv-border)]">
                         {history.length}
                       </span>
                     )}
@@ -676,31 +686,30 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#141927]/70 border border-white/[0.05] text-[11px] text-slate-400 leading-relaxed">
-            <p className="font-medium text-slate-300 mb-1">PostgreSQL Lexical RAG</p>
+          <div className="p-3 rounded-xl bg-[var(--cv-surface)] border border-[var(--cv-border)] text-[11px] text-[var(--cv-text-secondary)] leading-relaxed">
+            <p className="font-medium text-[var(--cv-text)] mb-1">PostgreSQL Full-Text RAG</p>
             <p>
-              Answers are grounded in ranked document sections with page citations when available.
+              Answers retrieve ranked document sections with page citations when available.
             </p>
           </div>
         </aside>
 
-        {/* Right Workspace Content */}
-        <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#111521]">
-          {/* Action Toolbar for Summary / Notes */}
+        {/* Right Reading / Q&A Canvas */}
+        <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--cv-surface)]">
           {(activeView === 'SUMMARY' || activeView === 'DETAILED_NOTES') && (
-            <div className="px-4 sm:px-7 py-3 border-b border-white/[0.06] flex items-center justify-between gap-3 shrink-0 bg-[#121725]">
+            <div className="px-4 sm:px-7 py-3 border-b border-[var(--cv-border)] flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <h2 className="text-sm font-semibold text-white">
+                <h2 className="text-sm font-semibold text-[var(--cv-text)]">
                   {activeView === 'SUMMARY' ? 'Executive Overview' : 'Detailed Notes'}
                 </h2>
                 {isLoading && streamingAction === activeView && (
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] bg-[var(--cv-accent-soft)] text-[var(--cv-accent-text)]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--cv-accent)] animate-pulse" />
                     Streaming
                   </span>
                 )}
                 {activeIsStopped && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] bg-amber-500/15 text-amber-700 dark:text-amber-300">
                     Stopped early
                   </span>
                 )}
@@ -714,7 +723,7 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
                     onClick={() => handleCopy(activeDocText, activeView)}
                     leftIcon={
                       copiedKey === activeView ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <Check className="w-3.5 h-3.5 text-emerald-500" />
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )
@@ -736,22 +745,21 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
             </div>
           )}
 
-          {/* Single Main Scrollable Canvas */}
-          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-7 py-5 custom-scrollbar">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-7 py-6 custom-scrollbar">
             {error && (
               <div
                 role="alert"
-                className="mb-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-200 flex items-start justify-between gap-3 text-xs sm:text-sm"
+                className="mb-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-200 flex items-start justify-between gap-3 text-xs sm:text-sm"
               >
                 <div className="flex items-start gap-2.5">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{error}</span>
                 </div>
                 {(activeView === 'SUMMARY' || activeView === 'DETAILED_NOTES') && !isLoading && (
                   <button
                     type="button"
                     onClick={() => executeAi(activeView, { regenerate: true })}
-                    className="text-xs font-medium text-rose-200 underline shrink-0"
+                    className="text-xs font-medium underline shrink-0"
                   >
                     Retry
                   </button>
@@ -759,12 +767,11 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
               </div>
             )}
 
-            {/* SUMMARY & DETAILED_NOTES */}
             {(activeView === 'SUMMARY' || activeView === 'DETAILED_NOTES') && (
               <>
                 {isLoading && !activeDocText ? (
                   <div className="space-y-4 py-6">
-                    <div className="flex items-center gap-2.5 text-sm text-indigo-300">
+                    <div className="flex items-center gap-2.5 text-sm text-[var(--cv-accent-text)]">
                       <Sparkles className="w-4 h-4 animate-pulse" />
                       <span>
                         {activeView === 'SUMMARY'
@@ -773,16 +780,16 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
                       </span>
                     </div>
                     <div className="space-y-2.5">
-                      <div className="h-4 w-2/3 rounded bg-white/5 animate-pulse" />
-                      <div className="h-4 w-full rounded bg-white/5 animate-pulse" />
-                      <div className="h-4 w-5/6 rounded bg-white/5 animate-pulse" />
-                      <div className="h-4 w-3/4 rounded bg-white/5 animate-pulse" />
+                      <div className="h-4 w-2/3 rounded bg-[var(--cv-surface-subtle)] animate-pulse" />
+                      <div className="h-4 w-full rounded bg-[var(--cv-surface-subtle)] animate-pulse" />
+                      <div className="h-4 w-5/6 rounded bg-[var(--cv-surface-subtle)] animate-pulse" />
+                      <div className="h-4 w-3/4 rounded bg-[var(--cv-surface-subtle)] animate-pulse" />
                     </div>
                   </div>
                 ) : activeDocText ? (
-                  <div className="space-y-4">
+                  <div className="space-y-4 max-w-3xl">
                     {activeIsFallback && (
-                      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs flex items-center justify-between gap-2">
+                      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-200 text-xs flex items-center justify-between gap-2">
                         <span>AI provider is temporarily unavailable or rate-limited.</span>
                         <button
                           type="button"
@@ -797,7 +804,7 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
                   </div>
                 ) : (
                   <div className="py-12 text-center space-y-3">
-                    <p className="text-sm text-slate-400">
+                    <p className="text-sm text-[var(--cv-text-secondary)]">
                       No analysis generated yet for this view.
                     </p>
                     <Button
@@ -813,19 +820,18 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
               </>
             )}
 
-            {/* CONVERSATIONAL Q&A */}
             {activeView === 'QUESTION' && (
-              <div className="space-y-5">
+              <div className="space-y-5 max-w-3xl">
                 {qaTurns.length === 0 ? (
                   <div className="py-8 space-y-5">
                     <div className="space-y-1.5">
-                      <h2 className="text-base font-semibold text-white">Ask this document</h2>
-                      <p className="text-xs sm:text-sm text-slate-400">
+                      <h2 className="text-base font-semibold text-[var(--cv-text)]">Ask this document</h2>
+                      <p className="text-xs sm:text-sm text-[var(--cv-text-secondary)]">
                         Ask specific questions and receive answers grounded in ranked document sections.
                       </p>
                     </div>
                     <div className="space-y-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <p className="text-xs font-medium text-[var(--cv-text-muted)]">
                         Suggested questions
                       </p>
                       <div className="flex flex-col gap-2">
@@ -835,10 +841,10 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
                             type="button"
                             disabled={isLoading}
                             onClick={() => executeAi('QUESTION', { question: q })}
-                            className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#151A29] hover:bg-[#192033] border border-white/[0.07] text-left text-xs sm:text-sm text-slate-200 transition-colors"
+                            className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[var(--cv-surface-subtle)] hover:bg-[var(--cv-surface-hover)] border border-[var(--cv-border)] text-left text-xs sm:text-sm text-[var(--cv-text)] transition-colors"
                           >
                             <span>{q}</span>
-                            <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+                            <ChevronRight className="w-4 h-4 text-[var(--cv-text-muted)] shrink-0" />
                           </button>
                         ))}
                       </div>
@@ -849,31 +855,31 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
                     {qaTurns.map((turn) => (
                       <div key={turn.id} className="space-y-2.5">
                         <div className="flex justify-end">
-                          <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-indigo-600/20 border border-indigo-500/30 px-4 py-2.5 text-xs sm:text-sm text-slate-100">
+                          <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-[var(--cv-accent)] text-white px-4 py-2.5 text-xs sm:text-sm">
                             {turn.question}
                           </div>
                         </div>
-                        <div className="rounded-2xl rounded-tl-sm bg-[#161B2A] border border-white/[0.07] p-4 space-y-2">
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                            <span className="inline-flex items-center gap-1.5 font-medium text-indigo-300">
+                        <div className="rounded-2xl rounded-tl-sm bg-[var(--cv-surface-subtle)] border border-[var(--cv-border)] p-4 space-y-2">
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--cv-text-secondary)]">
+                            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--cv-accent-text)]">
                               <Sparkles className="w-3.5 h-3.5" />
                               CloudVault AI
                               {turn.isStreaming && (
-                                <span className="text-indigo-400 animate-pulse">• Answering...</span>
+                                <span className="animate-pulse">• Answering...</span>
                               )}
                               {turn.isStopped && (
-                                <span className="text-amber-300">• Stopped</span>
+                                <span className="text-amber-600 dark:text-amber-300">• Stopped</span>
                               )}
                             </span>
                             {turn.answer && !turn.isStreaming && (
                               <button
                                 type="button"
                                 onClick={() => handleCopy(turn.answer, turn.id)}
-                                className="inline-flex items-center gap-1 text-slate-400 hover:text-white transition-colors"
+                                className="inline-flex items-center gap-1 text-[var(--cv-text-muted)] hover:text-[var(--cv-text)] transition-colors"
                               >
                                 {copiedKey === turn.id ? (
                                   <>
-                                    <Check className="w-3 h-3 text-emerald-400" />
+                                    <Check className="w-3 h-3 text-emerald-500" />
                                     <span>Copied</span>
                                   </>
                                 ) : (
@@ -888,8 +894,8 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
                           {turn.answer ? (
                             <MarkdownView content={turn.answer} />
                           ) : (
-                            <div className="flex items-center gap-2 text-xs text-slate-400 py-1">
-                              <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
+                            <div className="flex items-center gap-2 text-xs text-[var(--cv-text-secondary)] py-1">
+                              <span className="w-2 h-2 rounded-full bg-[var(--cv-accent)] animate-pulse" />
                               <span>Searching relevant sections...</span>
                             </div>
                           )}
@@ -901,11 +907,10 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
               </div>
             )}
 
-            {/* ANALYSIS HISTORY */}
             {activeView === 'HISTORY' && (
-              <div className="space-y-4">
+              <div className="space-y-4 max-w-3xl">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-white">Saved Analysis History</h2>
+                  <h2 className="text-sm font-semibold text-[var(--cv-text)]">Saved Analysis History</h2>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -918,9 +923,11 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
                 </div>
 
                 {isHistoryLoading && history.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-400">Loading history...</div>
+                  <div className="py-10 text-center text-xs text-[var(--cv-text-secondary)]">
+                    Loading history...
+                  </div>
                 ) : history.length === 0 ? (
-                  <div className="py-12 text-center text-sm text-slate-400">
+                  <div className="py-12 text-center text-sm text-[var(--cv-text-secondary)]">
                     No saved analyses for this document yet.
                   </div>
                 ) : (
@@ -928,19 +935,19 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
                     {history.map((item) => (
                       <div
                         key={item.id}
-                        className="rounded-xl bg-[#151A29] border border-white/[0.07] p-4 space-y-2.5"
+                        className="rounded-xl bg-[var(--cv-surface-subtle)] border border-[var(--cv-border)] p-4 space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 font-medium">
+                          <span className="px-2 py-0.5 rounded-md bg-[var(--cv-accent-soft)] text-[var(--cv-accent-text)] font-medium">
                             {item.action}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-slate-400">
+                          <span className="inline-flex items-center gap-1 text-[var(--cv-text-muted)]">
                             <Clock className="w-3 h-3" />
                             {formatHistoryTime(item.createdAt)}
                           </span>
                         </div>
                         {item.question && (
-                          <p className="text-xs font-medium text-slate-200 bg-white/[0.03] px-3 py-2 rounded-lg">
+                          <p className="text-xs font-medium text-[var(--cv-text)] bg-[var(--cv-surface)] px-3 py-2 rounded-lg border border-[var(--cv-border)]">
                             Q: {item.question}
                           </p>
                         )}
@@ -955,23 +962,22 @@ export const DocumentAiModal: React.FC<DocumentAiModalProps> = ({ isOpen, onClos
             )}
           </div>
 
-          {/* Bottom Q&A Input Composer */}
           {activeView === 'QUESTION' && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 executeAi('QUESTION', { question: questionInput });
               }}
-              className="p-3 sm:p-4 border-t border-white/[0.08] bg-[#0D101A] shrink-0"
+              className="p-3 sm:p-4 border-t border-[var(--cv-border)] bg-[var(--cv-surface)] shrink-0"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 max-w-3xl">
                 <input
                   type="text"
                   value={questionInput}
                   onChange={(e) => setQuestionInput(e.target.value)}
                   disabled={isLoading}
                   placeholder="Ask a specific question about this document..."
-                  className="flex-1 min-w-0 rounded-xl bg-[#151A29] text-slate-100 placeholder:text-slate-500 text-xs sm:text-sm px-3.5 py-2.5 border border-white/10 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/40 focus:outline-none"
+                  className="flex-1 min-w-0 rounded-xl bg-[var(--cv-surface-subtle)] text-[var(--cv-text)] placeholder:text-[var(--cv-text-muted)] text-xs sm:text-sm px-3.5 py-2.5 border border-[var(--cv-border)] focus:border-[var(--cv-accent)] focus:ring-2 focus:ring-[var(--cv-accent)]/20 focus:outline-none"
                 />
                 <Button
                   type="submit"

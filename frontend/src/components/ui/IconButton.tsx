@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 
 export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  'aria-label': string; // Required for accessibility!
+  'aria-label': string;
   icon: ReactNode;
   variant?: 'ghost' | 'secondary' | 'outline' | 'destructive' | 'primary';
   size?: 'xs' | 'sm' | 'md' | 'lg';
@@ -26,7 +26,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center rounded-lg transition-colors select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0D13] disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 transition-transform';
+      'inline-flex items-center justify-center rounded-lg transition-colors select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cv-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--cv-bg)] disabled:opacity-50 disabled:cursor-not-allowed active:scale-95';
 
     const sizeStyles = {
       xs: 'w-7 h-7 text-xs',
@@ -36,11 +36,16 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
     }[size];
 
     const variantStyles = {
-      ghost: 'bg-transparent text-slate-400 hover:text-slate-100 hover:bg-white/5 focus-visible:ring-slate-400',
-      secondary: 'bg-[#1C2230] text-slate-300 hover:text-white hover:bg-[#242C3E] border border-white/10 focus-visible:ring-slate-400',
-      outline: 'bg-transparent text-slate-400 hover:text-slate-100 border border-white/15 hover:border-white/25 hover:bg-white/5 focus-visible:ring-slate-400',
-      primary: 'bg-blue-600 text-white hover:bg-blue-500 shadow-sm border border-blue-500/30 focus-visible:ring-blue-500',
-      destructive: 'bg-rose-500/10 text-rose-400 hover:text-rose-300 hover:bg-rose-500/20 border border-rose-500/20 focus-visible:ring-rose-500',
+      ghost:
+        'bg-transparent text-[var(--cv-text-secondary)] hover:text-[var(--cv-text)] hover:bg-[var(--cv-surface-hover)]',
+      secondary:
+        'bg-[var(--cv-surface)] text-[var(--cv-text-secondary)] hover:text-[var(--cv-text)] border border-[var(--cv-border)] hover:bg-[var(--cv-surface-subtle)]',
+      outline:
+        'bg-transparent text-[var(--cv-text-secondary)] hover:text-[var(--cv-text)] border border-[var(--cv-border)] hover:border-[var(--cv-border-strong)]',
+      primary:
+        'bg-[var(--cv-accent)] text-white hover:bg-[var(--cv-accent-hover)]',
+      destructive:
+        'bg-transparent text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 focus-visible:ring-rose-500',
     }[variant];
 
     return (

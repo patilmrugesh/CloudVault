@@ -33,12 +33,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       maxWidth="md"
       showCloseButton={!isLoading}
       title={
-        <div className="flex items-center gap-2.5 text-slate-100">
+        <div className="flex items-center gap-2.5">
           <div
             className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
               isDestructive
-                ? 'bg-rose-500/15 text-rose-400 border border-rose-500/25'
-                : 'bg-blue-500/15 text-blue-400 border border-blue-500/25'
+                ? 'bg-rose-500/10 text-rose-600'
+                : 'bg-[var(--cv-accent-soft)] text-[var(--cv-accent-text)]'
             }`}
           >
             {isDestructive ? (
@@ -52,12 +52,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       }
       footer={
         <>
-          <Button
-            variant="secondary"
-            onClick={onClose}
-            disabled={isLoading}
-            size="md"
-          >
+          <Button variant="secondary" onClick={onClose} disabled={isLoading} size="md">
             {cancelText}
           </Button>
           <Button
@@ -71,9 +66,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </>
       }
     >
-      <div className="text-sm text-slate-300 leading-relaxed">
-        {description}
-      </div>
+      <div className="text-sm text-[var(--cv-text-secondary)] leading-relaxed">{description}</div>
     </Modal>
   );
 };

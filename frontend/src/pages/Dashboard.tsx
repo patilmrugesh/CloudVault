@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../services/api';
 import type { FileMetadata } from '../types';
 import { useToast } from '../context/useToast';
@@ -12,10 +13,12 @@ import {
   ArrowUpDown,
   Pause,
   Play,
-  Database,
-  CheckCircle2,
+  RotateCcw,
   X,
-  FileCheck2,
+  LayoutList,
+  LayoutGrid,
+  HardDrive,
+  Clock,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { IconButton } from '../components/ui/IconButton';
@@ -27,31 +30,28 @@ import { Badge } from '../components/ui/Badge';
 import { FileIcon } from '../components/FileIcon';
 import { ShareModal } from '../components/ShareModal';
 import { DocumentAiModal } from '../components/DocumentAiModal';
-import {
-  formatBytes,
-  formatDate,
-  truncateFileName,
-} from '../utils/formatters';
+import { formatBytes, formatDate, truncateFileName } from '../utils/formatters';
 
 type SortField = 'name' | 'size' | 'date';
 type SortOrder = 'asc' | 'desc';
+type ViewMode = 'list' | 'grid';
 
-const CHUNK_SIZE = 2 * 1024 * 1024; // 2MB
+const CHUNK_SIZE = 2 * 1024 * 1024;
 const delay = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
 export const Dashboard: React.FC = () => {
   const { toast } = useToast();
 
-  // Core Data
   const [files, setFiles] = useState<FileMetadata[]>([]);
   const [isLoadingFiles, setIsLoadingFiles] = useState(true);
 
-  // Search & Sort State
   const [searchQuery, setSearchQuery] = useState('');
   const [sortField, setSortField] = useState<SortField>('date');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const [isDragging, setIsDragging] = useState(false);
 
-  // File Upload State
+  // Upload state
   const [selectedUploadFile, setSelectedUploadFile] = useState<File | null>(null);
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'uploading' | 'paused' | 'error'>('idle');
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -60,21 +60,18 @@ export const Dashboard: React.FC = () => {
   const uploadStatusRef = useRef(uploadStatus);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Selection & Bulk State
+  // Selection
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
-  // Modal States
+  // Modals
   const [shareTargetFile, setShareTargetFile] = useState<FileMetadata | null>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-
   const [aiTargetFile, setAiTargetFile] = useState<FileMetadata | null>(null);
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
 
-  // Single Delete State
+  // Delete dialogs
   const [singleDeleteTarget, setSingleDeleteTarget] = useState<FileMetadata | null>(null);
   const [isSingleDeleteLoading, setIsSingleDeleteLoading] = useState(false);
-
-  // Bulk Delete State
   const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false);
   const [isBulkDeleteLoading, setIsBulkDeleteLoading] = useState(false);
 
@@ -82,36 +79,26 @@ export const Dashboard: React.FC = () => {
     uploadStatusRef.current = uploadStatus;
   }, [uploadStatus]);
 
-  // Refresh files after actions (upload/delete)
   const refreshFiles = useCallback(async () => {
     try {
       const res = await api.get('/files/list');
-      if (Array.isArray(res.data)) {
-        setFiles(res.data);
-      } else {
-        setFiles([]);
-      }
+      setFiles(Array.isArray(res.data) ? res.data : []);
     } catch (err: unknown) {
       const errObj = err as { response?: { data?: unknown } };
-      const msg = typeof errObj.response?.data === 'string'
-        ? errObj.response.data
-        : 'Failed to refresh files';
+      const msg =
+        typeof errObj.response?.data === 'string'
+          ? errObj.response.data
+          : 'Failed to refresh files';
       toast.error(msg);
     }
   }, [toast]);
 
-  // Initial load
   useEffect(() => {
     let ignore = false;
-    api.get('/files/list')
+    api
+      .get('/files/list')
       .then((res) => {
-        if (!ignore) {
-          if (Array.isArray(res.data)) {
-            setFiles(res.data);
-          } else {
-            setFiles([]);
-          }
-        }
+        if (!ignore) setFiles(Array.isArray(res.data) ? res.data : []);
       })
       .catch(() => {
         if (!ignore) setFiles([]);
@@ -119,30 +106,24 @@ export const Dashboard: React.FC = () => {
       .finally(() => {
         if (!ignore) setIsLoadingFiles(false);
       });
-
     return () => {
       ignore = true;
     };
   }, []);
 
-  // Storage metrics (calculated strictly from real files)
   const totalUsedBytes = useMemo(
     () => files.reduce((acc, f) => acc + (f.fileSize || 0), 0),
     [files]
   );
-  const totalSavedBytes = useMemo(
-    () => files.reduce((acc, f) => acc + (f.savedBytes || 0), 0),
-    [files]
-  );
-  const totalVirtualStorage = totalUsedBytes + totalSavedBytes;
-  const savingsPercentage = totalVirtualStorage > 0
-    ? Math.round((totalSavedBytes / totalVirtualStorage) * 100)
-    : 0;
 
-  // Filtered & Sorted Files
+  const recentFiles = useMemo(() => {
+    return [...files]
+      .sort((a, b) => (new Date(b.uploadDate).getTime() || 0) - (new Date(a.uploadDate).getTime() || 0))
+      .slice(0, 4);
+  }, [files]);
+
   const filteredFiles = useMemo(() => {
     let result = files;
-
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       result = result.filter((f) => f.fileName.toLowerCase().includes(q));
@@ -157,23 +138,17 @@ export const Dashboard: React.FC = () => {
         const diff = a.fileSize - b.fileSize;
         return sortOrder === 'asc' ? diff : -diff;
       }
-      // date
       const dateA = new Date(a.uploadDate).getTime() || 0;
       const dateB = new Date(b.uploadDate).getTime() || 0;
-      const diff = dateA - dateB;
-      return sortOrder === 'asc' ? diff : -diff;
+      return sortOrder === 'asc' ? dateA - dateB : dateB - dateA;
     });
   }, [files, searchQuery, sortField, sortOrder]);
 
-  // Selection Handlers
   const handleToggleSelect = (id: number) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   };
@@ -186,24 +161,16 @@ export const Dashboard: React.FC = () => {
     }
   };
 
-  const handleClearSelection = () => {
-    setSelectedIds(new Set());
-  };
-
   const isAllSelected = filteredFiles.length > 0 && selectedIds.size === filteredFiles.length;
   const isPartiallySelected = selectedIds.size > 0 && selectedIds.size < filteredFiles.length;
 
-  // File Upload Handlers
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setSelectedUploadFile(e.target.files[0]);
-      setUploadErrorMessage(null);
-    }
-  };
+  const startOrResumeUpload = async (sessionId?: string, overrideFile?: File) => {
+    const fileToUpload = overrideFile || selectedUploadFile;
+    if (!fileToUpload) return;
 
-  const startOrResumeUpload = async (sessionId?: string) => {
-    if (!selectedUploadFile) return;
+    setSelectedUploadFile(fileToUpload);
     setUploadStatus('uploading');
+    uploadStatusRef.current = 'uploading';
     setUploadErrorMessage(null);
 
     let currentSessionId = sessionId || uploadSessionId;
@@ -214,18 +181,17 @@ export const Dashboard: React.FC = () => {
       let uploadedCount = 0;
 
       if (!currentSessionId) {
-        // Initialize new chunked session
+        setUploadProgress(0);
         const initRes = await api.post('/files/upload/init', {
-          filename: selectedUploadFile.name,
-          contentType: selectedUploadFile.type || 'application/octet-stream',
-          totalSize: selectedUploadFile.size,
+          filename: fileToUpload.name,
+          contentType: fileToUpload.type || 'application/octet-stream',
+          totalSize: fileToUpload.size,
         });
         currentSessionId = initRes.data.sessionId;
         totalChunks = initRes.data.totalChunks;
         setUploadSessionId(currentSessionId);
         missingChunks = Array.from({ length: totalChunks }, (_, i) => i);
       } else {
-        // Resume existing session
         const statusRes = await api.get(`/files/upload/${currentSessionId}/status`);
         totalChunks = statusRes.data.totalChunks;
         const uploaded = statusRes.data.uploadedChunks as number[];
@@ -236,23 +202,18 @@ export const Dashboard: React.FC = () => {
         setUploadProgress(Math.round((uploadedCount / totalChunks) * 100));
       }
 
-      // Upload chunks sequentially
       for (const i of missingChunks) {
-        if (uploadStatusRef.current === 'paused') {
-          return;
-        }
+        if ((uploadStatusRef.current as string) === 'paused') return;
 
         const start = i * CHUNK_SIZE;
-        const end = Math.min(start + CHUNK_SIZE, selectedUploadFile.size);
-        const chunk = selectedUploadFile.slice(start, end);
-
+        const end = Math.min(start + CHUNK_SIZE, fileToUpload.size);
+        const chunk = fileToUpload.slice(start, end);
         const formData = new FormData();
         formData.append('chunk', chunk);
 
         let success = false;
         let retries = 0;
         const backoff = [1000, 2000, 4000];
-
         while (!success && retries <= 3) {
           try {
             await api.put(
@@ -272,39 +233,58 @@ export const Dashboard: React.FC = () => {
         setUploadProgress(Math.round((uploadedCount / totalChunks) * 100));
       }
 
-      // Commit upload session
       if (uploadStatusRef.current === 'uploading') {
         await api.post(`/files/upload/${currentSessionId}/commit`);
         setUploadStatus('idle');
         setUploadSessionId(null);
-        setUploadProgress(100);
+        setUploadProgress(0);
         setSelectedUploadFile(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
-        toast.success(`Successfully uploaded "${selectedUploadFile.name}" to vault.`);
+        toast.success(`Uploaded "${truncateFileName(fileToUpload.name, 28)}"`);
         await refreshFiles();
       }
     } catch (err: unknown) {
       setUploadStatus('error');
       const errObj = err as { response?: { data?: unknown } };
-      const msg = typeof errObj.response?.data === 'string'
-        ? errObj.response.data
-        : 'Upload failed due to network error. You can resume at any time.';
+      const msg =
+        typeof errObj.response?.data === 'string'
+          ? errObj.response.data
+          : 'Upload interrupted. You can retry or resume.';
       setUploadErrorMessage(msg);
       toast.error(msg);
     }
   };
 
-  const handlePause = () => setUploadStatus('paused');
-  const handleResume = () => {
-    if (uploadSessionId) startOrResumeUpload(uploadSessionId);
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    if (picked) {
+      setUploadSessionId(null);
+      startOrResumeUpload(undefined, picked);
+    }
   };
 
-  // Download Handler
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const dropped = e.dataTransfer.files?.[0];
+    if (dropped) {
+      setUploadSessionId(null);
+      startOrResumeUpload(undefined, dropped);
+    }
+  };
+
+  const handleDismissUpload = () => {
+    setUploadStatus('idle');
+    setUploadSessionId(null);
+    setUploadProgress(0);
+    setSelectedUploadFile(null);
+    setUploadErrorMessage(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleDownload = async (file: FileMetadata) => {
     try {
-      const response = await api.get(`/files/download/${file.id}`, {
-        responseType: 'blob',
-      });
+      const response = await api.get(`/files/download/${file.id}`, { responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
@@ -313,15 +293,10 @@ export const Dashboard: React.FC = () => {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      toast.success(`Download started for "${truncateFileName(file.fileName, 24)}"`);
+      toast.success(`Downloading "${truncateFileName(file.fileName, 24)}"`);
     } catch {
-      toast.error('Download failed. Please check permissions and try again.');
+      toast.error('Download failed. Please try again.');
     }
-  };
-
-  // Single File Delete Handlers
-  const openSingleDeleteModal = (file: FileMetadata) => {
-    setSingleDeleteTarget(file);
   };
 
   const confirmSingleDelete = async () => {
@@ -329,8 +304,7 @@ export const Dashboard: React.FC = () => {
     setIsSingleDeleteLoading(true);
     try {
       await api.delete(`/files/${singleDeleteTarget.id}`);
-      toast.success(`"${singleDeleteTarget.fileName}" deleted permanently.`);
-      // Remove from selection if present
+      toast.success(`"${singleDeleteTarget.fileName}" deleted.`);
       setSelectedIds((prev) => {
         const next = new Set(prev);
         next.delete(singleDeleteTarget.id);
@@ -340,47 +314,36 @@ export const Dashboard: React.FC = () => {
       await refreshFiles();
     } catch (err: unknown) {
       const errObj = err as { response?: { data?: unknown } };
-      const msg = typeof errObj.response?.data === 'string'
-        ? errObj.response.data
-        : 'Failed to delete file';
+      const msg =
+        typeof errObj.response?.data === 'string'
+          ? errObj.response.data
+          : 'Failed to delete file';
       toast.error(msg);
     } finally {
       setIsSingleDeleteLoading(false);
     }
   };
 
-  // Bulk Delete Handlers
   const confirmBulkDelete = async () => {
     if (selectedIds.size === 0) return;
     setIsBulkDeleteLoading(true);
-
     const idsToDelete = Array.from(selectedIds);
-    let successCount = 0;
+    const results = await Promise.allSettled(idsToDelete.map((id) => api.delete(`/files/${id}`)));
     const failedIds: number[] = [];
-
-    // Safely execute deletions in parallel chunks using existing DELETE /files/{id}
-    const results = await Promise.allSettled(
-      idsToDelete.map((id) => api.delete(`/files/${id}`))
-    );
-
-    results.forEach((res, index) => {
-      if (res.status === 'fulfilled') {
-        successCount++;
-      } else {
-        failedIds.push(idsToDelete[index]);
-      }
+    let successCount = 0;
+    results.forEach((res, idx) => {
+      if (res.status === 'fulfilled') successCount++;
+      else failedIds.push(idsToDelete[idx]);
     });
 
     if (failedIds.length === 0) {
-      toast.success(`Successfully deleted ${successCount} ${successCount === 1 ? 'file' : 'files'}.`);
+      toast.success(`Deleted ${successCount} ${successCount === 1 ? 'file' : 'files'}.`);
       setSelectedIds(new Set());
     } else if (successCount > 0) {
-      toast.warning(
-        `Deleted ${successCount} files, but ${failedIds.length} failed to delete.`
-      );
+      toast.warning(`Deleted ${successCount} files; ${failedIds.length} failed.`);
       setSelectedIds(new Set(failedIds));
     } else {
-      toast.error('Failed to delete selected files. Please try again.');
+      toast.error('Failed to delete selected files.');
     }
 
     setIsBulkDeleteLoading(false);
@@ -388,393 +351,446 @@ export const Dashboard: React.FC = () => {
     await refreshFiles();
   };
 
+  const openAiWorkspace = (file: FileMetadata) => {
+    setAiTargetFile(file);
+    setIsAiModalOpen(true);
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Overview & Storage Deduplication */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Total Files Stat */}
-        <div className="rounded-xl bg-[#131724] border border-white/[0.08] p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Total Files
-            </span>
-            <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              <Database className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="text-2xl font-bold text-white tracking-tight">
-              {files.length}
-            </div>
-            <p className="text-xs text-slate-400 mt-1">
-              {formatBytes(totalUsedBytes)} physical payload
+    <div
+      className="space-y-6 relative"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setIsDragging(false);
+      }}
+      onDrop={handleDrop}
+    >
+      {/* Hidden File Input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        onChange={handleFileSelect}
+        className="sr-only"
+        aria-label="Select file to upload"
+      />
+
+      {/* Drag-and-drop overlay */}
+      {isDragging && (
+        <div className="fixed inset-0 z-40 bg-[var(--cv-accent)]/10 backdrop-blur-xs border-2 border-dashed border-[var(--cv-accent)] flex items-center justify-center pointer-events-none">
+          <div className="px-6 py-4 rounded-2xl bg-[var(--cv-surface)] border border-[var(--cv-border)] text-center shadow-lg">
+            <UploadCloud className="w-8 h-8 text-[var(--cv-accent-text)] mx-auto mb-2" />
+            <p className="text-sm font-semibold text-[var(--cv-text)]">Drop file to upload</p>
+            <p className="text-xs text-[var(--cv-text-secondary)]">
+              Encrypted &amp; chunked automatically
             </p>
           </div>
         </div>
+      )}
 
-        {/* Deduplication Storage Optimization Card */}
-        <div className="md:col-span-2 rounded-xl bg-[#131724] border border-white/[0.08] p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                  Chunk Deduplication Engine
-                </span>
-                <Badge variant="success" size="sm">
-                  {savingsPercentage}% space saved
-                </Badge>
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Duplicate chunks are stored once in encrypted object storage and referenced across files
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hidden sm:block">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
+      {/* Top Action & Search Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploadStatus === 'uploading'}
+            leftIcon={<UploadCloud className="w-4 h-4" />}
+          >
+            Upload file
+          </Button>
+
+          <Link
+            to="/insights"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--cv-text-secondary)] hover:text-[var(--cv-text)] bg-[var(--cv-surface)] border border-[var(--cv-border)] transition-colors"
+          >
+            <HardDrive className="w-3.5 h-3.5" />
+            <span>{formatBytes(totalUsedBytes)} used</span>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          <div className="relative flex-1 sm:w-64 min-w-0">
+            <Search className="w-4 h-4 text-[var(--cv-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search files..."
+              aria-label="Search files"
+              className="w-full rounded-lg bg-[var(--cv-surface)] text-[var(--cv-text)] placeholder:text-[var(--cv-text-muted)] text-sm py-1.5 pl-9 pr-8 border border-[var(--cv-border)] hover:border-[var(--cv-border-strong)] focus:border-[var(--cv-accent)] focus:ring-2 focus:ring-[var(--cv-accent)]/20 focus:outline-none transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--cv-text-muted)] hover:text-[var(--cv-text)]"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
-          <div className="mt-4 space-y-2">
-            <div className="flex justify-between text-xs text-slate-300">
-              <span>Physical Storage: <strong className="text-white font-mono">{formatBytes(totalUsedBytes)}</strong></span>
-              <span className="text-emerald-400">Deduplicated Savings: <strong className="font-mono">{formatBytes(totalSavedBytes)}</strong></span>
-            </div>
+          <div className="relative shrink-0">
+            <select
+              aria-label="Sort files"
+              value={`${sortField}-${sortOrder}`}
+              onChange={(e) => {
+                const [field, order] = e.target.value.split('-') as [SortField, SortOrder];
+                setSortField(field);
+                setSortOrder(order);
+              }}
+              className="rounded-lg bg-[var(--cv-surface)] text-[var(--cv-text)] text-xs font-medium py-2 pl-3 pr-7 border border-[var(--cv-border)] hover:border-[var(--cv-border-strong)] focus:outline-none focus:border-[var(--cv-accent)] appearance-none cursor-pointer"
+            >
+              <option value="date-desc">Newest</option>
+              <option value="date-asc">Oldest</option>
+              <option value="name-asc">Name A–Z</option>
+              <option value="name-desc">Name Z–A</option>
+              <option value="size-desc">Largest</option>
+              <option value="size-asc">Smallest</option>
+            </select>
+            <ArrowUpDown className="w-3.5 h-3.5 text-[var(--cv-text-muted)] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
 
-            <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden flex" role="progressbar" aria-label="Storage allocation">
-              <div
-                className="bg-blue-500 h-full transition-all duration-500"
-                style={{
-                  width: `${totalVirtualStorage > 0 ? (totalUsedBytes / totalVirtualStorage) * 100 : 0}%`,
-                }}
-              />
-              <div
-                className="bg-emerald-500 h-full transition-all duration-500"
-                style={{
-                  width: `${totalVirtualStorage > 0 ? (totalSavedBytes / totalVirtualStorage) * 100 : 0}%`,
-                }}
-              />
-            </div>
+          <div
+            className="inline-flex rounded-lg border border-[var(--cv-border)] bg-[var(--cv-surface)] p-0.5 shrink-0"
+            role="group"
+            aria-label="File view mode"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-label="List view"
+              aria-pressed={viewMode === 'list'}
+              className={`p-1.5 rounded-md transition-colors ${
+                viewMode === 'list'
+                  ? 'bg-[var(--cv-surface-subtle)] text-[var(--cv-text)]'
+                  : 'text-[var(--cv-text-muted)] hover:text-[var(--cv-text)]'
+              }`}
+            >
+              <LayoutList className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              aria-label="Grid view"
+              aria-pressed={viewMode === 'grid'}
+              className={`p-1.5 rounded-md transition-colors ${
+                viewMode === 'grid'
+                  ? 'bg-[var(--cv-surface-subtle)] text-[var(--cv-text)]'
+                  : 'text-[var(--cv-text-muted)] hover:text-[var(--cv-text)]'
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Upload Zone */}
-      <section className="rounded-xl bg-[#131724] border border-white/[0.08] p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 className="text-sm font-semibold text-white uppercase tracking-wider">
-              Upload Files
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Chunked & resumable upload with SHA-256 deduplication
-            </p>
-          </div>
-          {uploadStatus !== 'idle' && (
-            <Badge
-              variant={
-                uploadStatus === 'uploading'
-                  ? 'primary'
+      {/* Compact Transfer Bar (only visible during active/paused/failed upload) */}
+      {selectedUploadFile && uploadStatus !== 'idle' && (
+        <div
+          className="rounded-xl bg-[var(--cv-surface)] border border-[var(--cv-border)] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          style={{ boxShadow: 'var(--cv-shadow-sm)' }}
+        >
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-[var(--cv-text)] truncate">
+                {selectedUploadFile.name}
+              </span>
+              <span className="font-mono text-[var(--cv-text-secondary)] shrink-0">
+                {uploadStatus === 'error'
+                  ? 'Failed'
                   : uploadStatus === 'paused'
-                  ? 'warning'
-                  : 'danger'
-              }
-            >
-              {uploadStatus === 'uploading' && `Uploading (${uploadProgress}%)`}
-              {uploadStatus === 'paused' && `Paused at ${uploadProgress}%`}
-              {uploadStatus === 'error' && 'Upload Failed'}
-            </Badge>
-          )}
-        </div>
-
-        <div className="flex flex-col lg:flex-row gap-4 items-stretch">
-          {/* File Selector Dropzone */}
-          <div
-            className={`flex-1 rounded-xl border border-dashed p-6 text-center transition-colors flex flex-col items-center justify-center cursor-pointer ${
-              selectedUploadFile
-                ? 'border-blue-500/50 bg-blue-500/[0.04]'
-                : 'border-white/15 hover:border-white/25 hover:bg-white/[0.02]'
-            }`}
-            onClick={() => uploadStatus !== 'uploading' && fileInputRef.current?.click()}
-          >
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileSelect}
-              className="hidden"
-              disabled={uploadStatus === 'uploading'}
-            />
-
-            {selectedUploadFile ? (
-              <div className="flex items-center gap-3 max-w-full">
-                <FileIcon fileName={selectedUploadFile.name} size={20} />
-                <div className="text-left min-w-0">
-                  <p className="text-sm font-medium text-white truncate max-w-[280px] sm:max-w-md">
-                    {selectedUploadFile.name}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    {formatBytes(selectedUploadFile.size)} • Click to choose different file
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center gap-2">
-                <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-400">
-                  <UploadCloud className="w-5 h-5 text-blue-400" />
-                </div>
-                <div>
-                  <span className="text-sm font-medium text-slate-200">
-                    Click to select file
-                  </span>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Files are split into 2MB chunks and encrypted before transit
-                  </p>
-                </div>
-              </div>
+                  ? `Paused (${uploadProgress}%)`
+                  : `${uploadProgress}%`}
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[var(--cv-surface-subtle)] overflow-hidden">
+              <div
+                className={`h-full transition-all duration-200 ${
+                  uploadStatus === 'error'
+                    ? 'bg-rose-500'
+                    : uploadStatus === 'paused'
+                    ? 'bg-amber-500'
+                    : 'bg-[var(--cv-accent)]'
+                }`}
+                style={{ width: `${uploadProgress}%` }}
+              />
+            </div>
+            {uploadErrorMessage && (
+              <p className="text-xs text-rose-600 dark:text-rose-400">{uploadErrorMessage}</p>
             )}
           </div>
 
-          {/* Action & Progress Area */}
-          <div className="w-full lg:w-72 flex flex-col justify-between gap-3">
-            {uploadStatus === 'idle' || uploadStatus === 'error' ? (
+          <div className="flex items-center gap-2 shrink-0">
+            {uploadStatus === 'uploading' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setUploadStatus('paused')}
+                leftIcon={<Pause className="w-3.5 h-3.5" />}
+              >
+                Pause
+              </Button>
+            )}
+            {uploadStatus === 'paused' && (
               <Button
                 variant="primary"
-                size="lg"
-                disabled={!selectedUploadFile}
-                onClick={() => startOrResumeUpload()}
-                className="w-full"
-                leftIcon={<UploadCloud className="w-4 h-4" />}
-              >
-                Upload to Vault
-              </Button>
-            ) : (
-              <div className="flex gap-2">
-                {uploadStatus === 'paused' ? (
-                  <Button
-                    variant="primary"
-                    size="lg"
-                    onClick={handleResume}
-                    className="flex-1 bg-amber-600 hover:bg-amber-500 border-amber-500/30"
-                    leftIcon={<Play className="w-4 h-4" />}
-                  >
-                    Resume
-                  </Button>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    onClick={handlePause}
-                    className="flex-1"
-                    leftIcon={<Pause className="w-4 h-4" />}
-                  >
-                    Pause
-                  </Button>
-                )}
-              </div>
-            )}
-
-            {/* Progress Bar */}
-            {(uploadStatus === 'uploading' || uploadStatus === 'paused' || uploadProgress > 0) && (
-              <div className="p-3 rounded-lg bg-[#0F121C] border border-white/5 space-y-1.5">
-                <div className="flex justify-between text-xs text-slate-400">
-                  <span>Transfer Progress</span>
-                  <span className="font-mono text-slate-200">{uploadProgress}%</span>
-                </div>
-                <div
-                  className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden"
-                  role="progressbar"
-                  aria-valuenow={uploadProgress}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div
-                    className={`h-full transition-all duration-200 ${
-                      uploadStatus === 'paused'
-                        ? 'bg-amber-500'
-                        : uploadStatus === 'error'
-                        ? 'bg-rose-500'
-                        : 'bg-blue-500'
-                    }`}
-                    style={{ width: `${uploadProgress}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {uploadErrorMessage && (
-              <div className="text-xs text-rose-400 p-2 rounded bg-rose-500/10 border border-rose-500/20 leading-tight">
-                {uploadErrorMessage}
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Files Section Header & Controls */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-white tracking-tight">
-              Vault Documents
-            </h2>
-            <p className="text-xs text-slate-400">
-              {filteredFiles.length} of {files.length} {files.length === 1 ? 'file' : 'files'}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            {/* Search Input */}
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter files by name..."
-                className="w-full rounded-lg bg-[#141824] text-slate-100 placeholder:text-slate-500 text-xs py-2 pl-9 pr-8 border border-white/10 hover:border-white/20 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 focus:outline-none transition-colors"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-0.5"
-                  aria-label="Clear search query"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            {/* Sort Toggle */}
-            <div className="relative">
-              <select
-                aria-label="Sort files by"
-                value={`${sortField}-${sortOrder}`}
-                onChange={(e) => {
-                  const [field, order] = e.target.value.split('-') as [SortField, SortOrder];
-                  setSortField(field);
-                  setSortOrder(order);
-                }}
-                className="rounded-lg bg-[#141824] text-slate-200 text-xs py-2 px-3 border border-white/10 hover:border-white/20 focus:outline-none focus:border-blue-500 transition-colors appearance-none cursor-pointer pr-7"
-              >
-                <option value="date-desc">Newest first</option>
-                <option value="date-asc">Oldest first</option>
-                <option value="name-asc">Name (A-Z)</option>
-                <option value="name-desc">Name (Z-A)</option>
-                <option value="size-desc">Largest first</option>
-                <option value="size-asc">Smallest first</option>
-              </select>
-              <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-          </div>
-        </div>
-
-        {/* Bulk Action Toolbar (Appears dynamically when files are selected) */}
-        {selectedIds.size > 0 && (
-          <div className="p-3 rounded-xl bg-blue-950/40 border border-blue-500/30 flex items-center justify-between gap-3 text-xs animate-in fade-in duration-150">
-            <div className="flex items-center gap-2">
-              <Badge variant="primary" size="md">
-                {selectedIds.size} {selectedIds.size === 1 ? 'file' : 'files'} selected
-              </Badge>
-              <button
-                onClick={handleClearSelection}
-                className="text-slate-400 hover:text-slate-200 transition-colors underline ml-1"
-              >
-                Deselect all
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                variant="destructive"
                 size="sm"
-                onClick={() => setIsBulkDeleteModalOpen(true)}
-                leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                onClick={() => uploadSessionId && startOrResumeUpload(uploadSessionId)}
+                leftIcon={<Play className="w-3.5 h-3.5" />}
               >
-                Delete Selected
+                Resume
               </Button>
-            </div>
+            )}
+            {uploadStatus === 'error' && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => startOrResumeUpload(uploadSessionId || undefined)}
+                leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+              >
+                Retry
+              </Button>
+            )}
+            {uploadStatus !== 'uploading' && (
+              <IconButton
+                variant="ghost"
+                size="sm"
+                aria-label="Dismiss transfer"
+                icon={<X className="w-4 h-4" />}
+                onClick={handleDismissUpload}
+              />
+            )}
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Files Table / Workspace */}
-        <div className="rounded-xl bg-[#131724] border border-white/[0.08] overflow-hidden">
-          {isLoadingFiles ? (
-            <div className="p-6 space-y-4">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="flex items-center gap-4">
-                  <Skeleton className="w-5 h-5 rounded" />
-                  <Skeleton className="w-8 h-8 rounded-lg" />
-                  <Skeleton className="flex-1 h-5 rounded" />
-                  <Skeleton className="w-20 h-5 rounded hidden sm:block" />
-                  <Skeleton className="w-28 h-5 rounded hidden md:block" />
-                  <Skeleton className="w-24 h-8 rounded" />
+      {/* Recent Files Strip (hidden when searching or loading) */}
+      {!isLoadingFiles && !searchQuery.trim() && recentFiles.length > 0 && (
+        <section aria-label="Recent files" className="space-y-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--cv-text-secondary)]">
+            <Clock className="w-3.5 h-3.5" />
+            <span>Recent</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {recentFiles.map((file) => (
+              <div
+                key={`recent-${file.id}`}
+                className="rounded-xl bg-[var(--cv-surface)] border border-[var(--cv-border)] p-3.5 flex items-center justify-between gap-2.5 hover:border-[var(--cv-border-strong)] transition-colors"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <FileIcon fileName={file.fileName} size={18} />
+                  <div className="min-w-0">
+                    <p
+                      className="text-xs font-medium text-[var(--cv-text)] truncate"
+                      title={file.fileName}
+                    >
+                      {file.fileName}
+                    </p>
+                    <p className="text-[11px] text-[var(--cv-text-muted)]">
+                      {formatBytes(file.fileSize)}
+                    </p>
+                  </div>
                 </div>
-              ))}
-            </div>
-          ) : filteredFiles.length === 0 ? (
-            files.length === 0 ? (
+                <IconButton
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Analyze ${file.fileName}`}
+                  title="Open Document Intelligence"
+                  icon={<Sparkles className="w-3.5 h-3.5 text-[var(--cv-accent-text)]" />}
+                  onClick={() => openAiWorkspace(file)}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Bulk Action Bar */}
+      {selectedIds.size > 0 && (
+        <div className="px-4 py-2.5 rounded-xl bg-[var(--cv-accent-soft)] border border-[var(--cv-accent)]/20 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5">
+            <Badge variant="primary" size="md">
+              {selectedIds.size} selected
+            </Badge>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="text-[var(--cv-text-secondary)] hover:text-[var(--cv-text)] underline"
+            >
+              Clear
+            </button>
+          </div>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setIsBulkDeleteModalOpen(true)}
+            leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+          >
+            Delete
+          </Button>
+        </div>
+      )}
+
+      {/* Files Workspace */}
+      <section aria-label="Files">
+        {isLoadingFiles ? (
+          <div className="rounded-xl bg-[var(--cv-surface)] border border-[var(--cv-border)] p-5 space-y-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-4">
+                <Skeleton className="w-5 h-5" />
+                <Skeleton className="w-8 h-8 rounded-lg" />
+                <Skeleton className="flex-1 h-4" />
+                <Skeleton className="w-20 h-4 hidden sm:block" />
+                <Skeleton className="w-24 h-7" />
+              </div>
+            ))}
+          </div>
+        ) : filteredFiles.length === 0 ? (
+          <div className="rounded-xl bg-[var(--cv-surface)] border border-[var(--cv-border)]">
+            {files.length === 0 ? (
               <EmptyState
-                icon={<UploadCloud className="w-6 h-6 text-blue-400" />}
-                title="Your vault is currently empty"
-                description="Upload documents, archives, or media files to securely store and run AI analysis on them."
+                icon={<UploadCloud className="w-6 h-6 text-[var(--cv-accent-text)]" />}
+                title="No files yet"
+                description="Drag and drop a file anywhere here, or upload a document to store it securely and analyze it with AI."
                 action={
                   <Button
                     variant="primary"
-                    size="sm"
+                    size="md"
                     onClick={() => fileInputRef.current?.click()}
                     leftIcon={<UploadCloud className="w-4 h-4" />}
                   >
-                    Select File to Upload
+                    Upload your first file
                   </Button>
                 }
               />
             ) : (
               <EmptyState
-                icon={<Search className="w-6 h-6 text-slate-400" />}
-                title="No matching files found"
-                description={`No files match your search query "${searchQuery}".`}
+                icon={<Search className="w-6 h-6" />}
+                title="No matching files"
+                description={`No files match "${searchQuery}".`}
                 action={
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setSearchQuery('')}
-                  >
-                    Clear Filter
+                  <Button variant="secondary" size="sm" onClick={() => setSearchQuery('')}>
+                    Clear search
                   </Button>
                 }
               />
-            )
-          ) : (
-            <div className="overflow-x-auto custom-scrollbar">
-              <table className="w-full text-left border-collapse text-xs">
+            )}
+          </div>
+        ) : viewMode === 'grid' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {filteredFiles.map((file) => {
+              const isSelected = selectedIds.has(file.id);
+              return (
+                <div
+                  key={file.id}
+                  className={`rounded-xl bg-[var(--cv-surface)] border p-4 flex flex-col justify-between gap-4 transition-colors ${
+                    isSelected
+                      ? 'border-[var(--cv-accent)] bg-[var(--cv-accent-soft)]'
+                      : 'border-[var(--cv-border)] hover:border-[var(--cv-border-strong)]'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <FileIcon fileName={file.fileName} size={22} />
+                      <div className="min-w-0">
+                        <p
+                          className="text-sm font-medium text-[var(--cv-text)] truncate"
+                          title={file.fileName}
+                        >
+                          {file.fileName}
+                        </p>
+                        <p className="text-xs text-[var(--cv-text-muted)] mt-0.5">
+                          {formatBytes(file.fileSize)} • {formatDate(file.uploadDate)}
+                        </p>
+                      </div>
+                    </div>
+                    <Checkbox
+                      checked={isSelected}
+                      onChange={() => handleToggleSelect(file.id)}
+                      aria-label={`Select ${file.fileName}`}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-[var(--cv-border)]">
+                    <button
+                      type="button"
+                      onClick={() => openAiWorkspace(file)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--cv-accent-text)] bg-[var(--cv-accent-soft)] hover:opacity-85 transition-opacity"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Analyze</span>
+                    </button>
+
+                    <div className="flex items-center gap-1">
+                      <IconButton
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Share ${file.fileName}`}
+                        icon={<Share2 className="w-4 h-4" />}
+                        onClick={() => {
+                          setShareTargetFile(file);
+                          setIsShareModalOpen(true);
+                        }}
+                      />
+                      <IconButton
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Download ${file.fileName}`}
+                        icon={<Download className="w-4 h-4" />}
+                        onClick={() => handleDownload(file)}
+                      />
+                      <IconButton
+                        variant="destructive"
+                        size="sm"
+                        aria-label={`Delete ${file.fileName}`}
+                        icon={<Trash2 className="w-4 h-4" />}
+                        onClick={() => setSingleDeleteTarget(file)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-xl bg-[var(--cv-surface)] border border-[var(--cv-border)] overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-white/[0.08] bg-[#0E1119] text-slate-400 uppercase font-semibold tracking-wider">
-                    <th className="py-3 px-4 w-10 text-center">
+                  <tr className="border-b border-[var(--cv-border)] bg-[var(--cv-surface-subtle)] text-xs font-medium text-[var(--cv-text-secondary)]">
+                    <th className="py-2.5 px-4 w-10 text-center">
                       <Checkbox
                         checked={isAllSelected}
                         indeterminate={isPartiallySelected}
                         onChange={handleSelectAllFiltered}
-                        aria-label="Select all files in view"
+                        aria-label="Select all files"
                       />
                     </th>
-                    <th className="py-3 px-3 font-medium">Document Name</th>
-                    <th className="py-3 px-3 font-medium hidden sm:table-cell w-28">Size</th>
-                    <th className="py-3 px-3 font-medium hidden md:table-cell w-36">Uploaded</th>
-                    <th className="py-3 px-4 font-medium text-right w-44">Actions</th>
+                    <th className="py-2.5 px-3">Name</th>
+                    <th className="py-2.5 px-3 hidden sm:table-cell w-28">Size</th>
+                    <th className="py-2.5 px-3 hidden md:table-cell w-36">Uploaded</th>
+                    <th className="py-2.5 px-4 text-right w-44">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.04]">
+                <tbody className="divide-y divide-[var(--cv-border)]">
                   {filteredFiles.map((file) => {
                     const isSelected = selectedIds.has(file.id);
-
                     return (
                       <tr
                         key={file.id}
-                        className={`transition-colors group ${
+                        className={`transition-colors ${
                           isSelected
-                            ? 'bg-blue-600/[0.08] hover:bg-blue-600/[0.12]'
-                            : 'hover:bg-white/[0.02]'
+                            ? 'bg-[var(--cv-accent-soft)]'
+                            : 'hover:bg-[var(--cv-surface-hover)]'
                         }`}
                       >
-                        {/* Checkbox column */}
                         <td className="py-3 px-4 text-center">
                           <Checkbox
                             checked={isSelected}
@@ -783,79 +799,67 @@ export const Dashboard: React.FC = () => {
                           />
                         </td>
 
-                        {/* File Name & Icon */}
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-3 min-w-0">
                           <div className="flex items-center gap-3 min-w-0">
                             <FileIcon fileName={file.fileName} size={18} />
                             <div className="min-w-0">
                               <span
-                                className="font-medium text-slate-200 group-hover:text-white transition-colors block truncate max-w-[180px] sm:max-w-xs md:max-w-md"
+                                className="font-medium text-[var(--cv-text)] block truncate max-w-[160px] sm:max-w-xs md:max-w-md"
                                 title={file.fileName}
                               >
-                                {truncateFileName(file.fileName, 44)}
+                                {file.fileName}
                               </span>
-                              <span className="text-[11px] text-slate-400 sm:hidden">
+                              <span className="text-xs text-[var(--cv-text-muted)] sm:hidden">
                                 {formatBytes(file.fileSize)}
                               </span>
                             </div>
                           </div>
                         </td>
 
-                        {/* Size */}
-                        <td className="py-3 px-3 text-slate-400 font-mono hidden sm:table-cell whitespace-nowrap">
+                        <td className="py-3 px-3 text-xs text-[var(--cv-text-secondary)] hidden sm:table-cell whitespace-nowrap">
                           {formatBytes(file.fileSize)}
                         </td>
 
-                        {/* Upload Date */}
-                        <td className="py-3 px-3 text-slate-400 hidden md:table-cell whitespace-nowrap">
+                        <td className="py-3 px-3 text-xs text-[var(--cv-text-secondary)] hidden md:table-cell whitespace-nowrap">
                           {formatDate(file.uploadDate)}
                         </td>
 
-                        {/* Actions */}
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1 justify-end">
                             <button
                               type="button"
-                              onClick={() => {
-                                setAiTargetFile(file);
-                                setIsAiModalOpen(true);
-                              }}
+                              onClick={() => openAiWorkspace(file)}
                               aria-label={`Open Document Intelligence for ${file.fileName}`}
-                              title="Open Document Intelligence (Summary, Notes, Q&A)"
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/25 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                              title="Open Document Intelligence"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--cv-accent-text)] bg-[var(--cv-accent-soft)] hover:opacity-85 transition-opacity"
                             >
-                              <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                              <Sparkles className="w-3.5 h-3.5" />
                               <span className="hidden lg:inline">Analyze</span>
                             </button>
 
                             <IconButton
                               variant="ghost"
                               size="sm"
-                              icon={<Share2 className="w-4 h-4 text-slate-300" />}
                               aria-label={`Share ${file.fileName}`}
-                              title="Create secure share link"
+                              icon={<Share2 className="w-4 h-4" />}
                               onClick={() => {
                                 setShareTargetFile(file);
                                 setIsShareModalOpen(true);
                               }}
                             />
-
                             <IconButton
                               variant="ghost"
                               size="sm"
-                              icon={<Download className="w-4 h-4 text-slate-300" />}
                               aria-label={`Download ${file.fileName}`}
-                              title="Download & Decrypt"
+                              icon={<Download className="w-4 h-4" />}
                               onClick={() => handleDownload(file)}
                             />
-
                             <IconButton
                               variant="destructive"
                               size="sm"
-                              icon={<Trash2 className="w-4 h-4 text-rose-400" />}
                               aria-label={`Delete ${file.fileName}`}
-                              title="Delete file permanently"
-                              onClick={() => openSingleDeleteModal(file)}
+                              icon={<Trash2 className="w-4 h-4" />}
+                              onClick={() => setSingleDeleteTarget(file)}
                             />
                           </div>
                         </td>
@@ -865,18 +869,16 @@ export const Dashboard: React.FC = () => {
                 </tbody>
               </table>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        )}
+      </section>
 
-      {/* Share Modal */}
       <ShareModal
         isOpen={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         file={shareTargetFile}
       />
 
-      {/* AI Document Modal */}
       <DocumentAiModal
         key={aiTargetFile?.id ?? 'none'}
         isOpen={isAiModalOpen}
@@ -884,63 +886,39 @@ export const Dashboard: React.FC = () => {
         file={aiTargetFile}
       />
 
-      {/* Single File Delete Confirmation Dialog */}
       <ConfirmDialog
         isOpen={Boolean(singleDeleteTarget)}
         onClose={() => !isSingleDeleteLoading && setSingleDeleteTarget(null)}
         onConfirm={confirmSingleDelete}
-        title="Delete File from Vault"
-        confirmText="Delete File"
+        title="Delete file"
+        confirmText="Delete"
         isDestructive={true}
         isLoading={isSingleDeleteLoading}
         description={
-          <div>
-            <p>
-              Are you sure you want to permanently delete{' '}
-              <strong className="text-white font-mono break-all">
-                &ldquo;{singleDeleteTarget?.fileName}&rdquo;
-              </strong>
-              ?
-            </p>
-            <p className="mt-2 text-xs text-rose-300/90">
-              This will remove the file from encrypted object storage and purge its metadata. This action cannot be reversed.
-            </p>
-          </div>
+          <p>
+            Permanently delete{' '}
+            <strong className="text-[var(--cv-text)] break-all">
+              &ldquo;{singleDeleteTarget?.fileName}&rdquo;
+            </strong>
+            ? This removes the file and cannot be undone.
+          </p>
         }
       />
 
-      {/* Bulk Delete Confirmation Dialog */}
       <ConfirmDialog
         isOpen={isBulkDeleteModalOpen}
         onClose={() => !isBulkDeleteLoading && setIsBulkDeleteModalOpen(false)}
         onConfirm={confirmBulkDelete}
-        title={`Delete ${selectedIds.size} ${selectedIds.size === 1 ? 'File' : 'Files'}?`}
-        confirmText={`Delete ${selectedIds.size} ${selectedIds.size === 1 ? 'File' : 'Files'}`}
+        title={`Delete ${selectedIds.size} ${selectedIds.size === 1 ? 'file' : 'files'}`}
+        confirmText="Delete all"
         isDestructive={true}
         isLoading={isBulkDeleteLoading}
         description={
-          <div>
-            <p>
-              You are about to permanently delete{' '}
-              <strong className="text-white">
-                {selectedIds.size} selected {selectedIds.size === 1 ? 'file' : 'files'}
-              </strong>{' '}
-              from your CloudVault storage.
-            </p>
-            <div className="mt-3 p-3 rounded-lg bg-[#0E1119] border border-white/5 max-h-32 overflow-y-auto custom-scrollbar text-xs font-mono text-slate-300 space-y-1">
-              {files
-                .filter((f) => selectedIds.has(f.id))
-                .map((f) => (
-                  <div key={f.id} className="truncate flex items-center gap-1.5">
-                    <FileCheck2 className="w-3 h-3 text-slate-400 shrink-0" />
-                    <span>{f.fileName}</span>
-                  </div>
-                ))}
-            </div>
-            <p className="mt-3 text-xs text-rose-300/90">
-              All selected file payloads will be deleted immediately. This operation is irreversible.
-            </p>
-          </div>
+          <p>
+            Permanently delete{' '}
+            <strong className="text-[var(--cv-text)]">{selectedIds.size} selected</strong>{' '}
+            {selectedIds.size === 1 ? 'file' : 'files'}? This cannot be undone.
+          </p>
         }
       />
     </div>

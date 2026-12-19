@@ -36,14 +36,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="text-xs font-medium text-slate-300 select-none flex items-center justify-between"
+            className="text-xs font-medium text-[var(--cv-text-secondary)] select-none flex items-center justify-between"
           >
             <span>{label}</span>
           </label>
         )}
         <div className="relative flex items-center">
           {leftIcon && (
-            <div className="absolute left-3 flex items-center pointer-events-none text-slate-400">
+            <div className="absolute left-3 flex items-center pointer-events-none text-[var(--cv-text-muted)]">
               {leftIcon}
             </div>
           )}
@@ -53,27 +53,27 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             disabled={disabled}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : helperText ? helperId : undefined}
-            className={`w-full rounded-lg bg-[#141824] text-slate-100 placeholder:text-slate-500 text-sm py-2 px-3 transition-colors border ${
+            className={`w-full rounded-lg bg-[var(--cv-surface)] text-[var(--cv-text)] placeholder:text-[var(--cv-text-muted)] text-sm py-2.5 px-3 transition-colors border ${
               error
-                ? 'border-rose-500/80 focus:border-rose-400 focus:ring-1 focus:ring-rose-500/50'
-                : 'border-white/10 hover:border-white/20 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40'
+                ? 'border-rose-500 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+                : 'border-[var(--cv-border)] hover:border-[var(--cv-border-strong)] focus:border-[var(--cv-accent)] focus:ring-2 focus:ring-[var(--cv-accent)]/20'
             } ${leftIcon ? 'pl-9' : ''} ${rightIcon ? 'pr-9' : ''} ${
-              disabled ? 'opacity-50 cursor-not-allowed bg-[#0F121C]' : ''
+              disabled ? 'opacity-60 cursor-not-allowed bg-[var(--cv-surface-subtle)]' : ''
             } focus:outline-none ${className}`}
             {...props}
           />
           {rightIcon && (
-            <div className="absolute right-3 flex items-center text-slate-400">
+            <div className="absolute right-3 flex items-center text-[var(--cv-text-muted)]">
               {rightIcon}
             </div>
           )}
         </div>
         {error ? (
-          <p id={errorId} className="text-xs text-rose-400 font-medium">
+          <p id={errorId} className="text-xs text-rose-600 dark:text-rose-400 font-medium">
             {error}
           </p>
         ) : helperText ? (
-          <p id={helperId} className="text-xs text-slate-400">
+          <p id={helperId} className="text-xs text-[var(--cv-text-muted)]">
             {helperText}
           </p>
         ) : null}

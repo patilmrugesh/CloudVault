@@ -1,9 +1,22 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useTheme } from '../context/useTheme';
 import api from '../services/api';
-import { Shield, Lock, User as UserIcon, UserPlus, Eye, EyeOff, AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
+import {
+  Lock,
+  User as UserIcon,
+  UserPlus,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  CheckCircle2,
+  KeyRound,
+  Sun,
+  Moon,
+} from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import { BrandLogo } from '../components/BrandLogo';
 
 export const Register: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -13,6 +26,7 @@ export const Register: React.FC = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -21,12 +35,10 @@ export const Register: React.FC = () => {
       setError('Please fill in all required fields.');
       return;
     }
-
     if (username.trim().length < 3) {
       setError('Username must be at least 3 characters long.');
       return;
     }
-
     if (password.length < 8) {
       setError('Password must be at least 8 characters long.');
       return;
@@ -42,8 +54,8 @@ export const Register: React.FC = () => {
         password,
         ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}),
       });
-      setSuccess('Account created successfully! Redirecting to sign in...');
-      setTimeout(() => navigate('/login'), 1500);
+      setSuccess('Account created! Redirecting to sign in...');
+      setTimeout(() => navigate('/login'), 1400);
     } catch (err: unknown) {
       let message = 'An error occurred during account creation. Please try again.';
       const errObj = err as { response?: { data?: unknown } };
@@ -62,29 +74,39 @@ export const Register: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0D13] text-slate-100 flex flex-col justify-center items-center px-4 py-12">
-      <div className="w-full max-w-sm">
-        {/* Brand Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-400 mb-3.5 shadow-sm">
-            <Shield className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">
-            Create Vault Account
+    <div className="min-h-screen bg-[var(--cv-bg)] text-[var(--cv-text)] flex flex-col justify-between px-4 py-8">
+      <div className="w-full max-w-5xl mx-auto flex items-center justify-between">
+        <BrandLogo size="md" />
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
+          className="p-2 rounded-lg text-[var(--cv-text-secondary)] hover:text-[var(--cv-text)] hover:bg-[var(--cv-surface-hover)] border border-[var(--cv-border)] bg-[var(--cv-surface)] transition-colors"
+        >
+          {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+        </button>
+      </div>
+
+      <main className="w-full max-w-sm mx-auto my-8">
+        <div className="mb-6">
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--cv-text)]">
+            Create your account
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Set up credentials for your distributed cloud storage workspace
+          <p className="text-sm text-[var(--cv-text-secondary)] mt-1">
+            Set up your CloudVault workspace.
           </p>
         </div>
 
-        {/* Card */}
-        <div className="rounded-2xl bg-[#131724] border border-white/10 p-6 sm:p-7 shadow-xl shadow-black/40">
+        <div
+          className="rounded-2xl bg-[var(--cv-surface)] border border-[var(--cv-border)] p-6 sm:p-7"
+          style={{ boxShadow: 'var(--cv-shadow-md)' }}
+        >
           {error && (
             <div
               role="alert"
-              className="mb-5 p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 flex items-start gap-2.5 text-xs"
+              className="mb-5 p-3 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-300 flex items-start gap-2.5 text-xs"
             >
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="leading-snug">{error}</span>
             </div>
           )}
@@ -92,9 +114,9 @@ export const Register: React.FC = () => {
           {success && (
             <div
               role="status"
-              className="mb-5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 flex items-start gap-2.5 text-xs"
+              className="mb-5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 flex items-start gap-2.5 text-xs"
             >
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="leading-snug">{success}</span>
             </div>
           )}
@@ -108,7 +130,7 @@ export const Register: React.FC = () => {
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Choose a vault username"
+              placeholder="Choose a username"
               helperText="Minimum 3 characters"
               leftIcon={<UserIcon className="w-4 h-4" />}
             />
@@ -128,7 +150,7 @@ export const Register: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="p-1 text-slate-400 hover:text-slate-200 transition-colors focus:outline-none"
+                  className="p-1 text-[var(--cv-text-muted)] hover:text-[var(--cv-text)] transition-colors focus:outline-none"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -144,7 +166,7 @@ export const Register: React.FC = () => {
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value)}
               placeholder="Enter invite code (if required)"
-              helperText="Required when invite-only registration is enabled"
+              helperText="Required when invite-only registration is active"
               leftIcon={<KeyRound className="w-4 h-4" />}
             />
 
@@ -153,30 +175,28 @@ export const Register: React.FC = () => {
               variant="primary"
               size="lg"
               isLoading={isLoading}
-              disabled={Boolean(success)}
               className="w-full mt-2"
-              rightIcon={<UserPlus className="w-4 h-4" />}
+              leftIcon={<UserPlus className="w-4 h-4" />}
             >
-              Create Account
+              Create account
             </Button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-white/5 text-center text-xs text-slate-400">
-            Already have a vault?{' '}
+          <div className="mt-6 pt-5 border-t border-[var(--cv-border)] text-center text-xs text-[var(--cv-text-secondary)]">
+            Already have an account?{' '}
             <Link
               to="/login"
-              className="font-medium text-blue-400 hover:text-blue-300 transition-colors focus:outline-none focus:underline"
+              className="font-medium text-[var(--cv-accent-text)] hover:underline focus:outline-none focus:underline"
             >
               Sign in
             </Link>
           </div>
         </div>
+      </main>
 
-        {/* Security Microcopy */}
-        <p className="text-center text-[11px] text-slate-400 mt-6">
-          Zero-knowledge architecture • Encrypted chunk deduplication
-        </p>
-      </div>
+      <footer className="text-center text-xs text-[var(--cv-text-muted)]">
+        Protected by HTTPS transport and server-side AES-256-GCM encryption
+      </footer>
     </div>
   );
 };
