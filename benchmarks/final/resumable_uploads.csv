@@ -1,0 +1,2 @@
+file_size_mib,total_chunks,chunks_before_interrupt,chunks_retransmitted_on_resume,bytes_retransmitted_on_resume,duplicate_chunk_retry_status,commit_status,sha256_verified,recovery_success_pct
+10,5,2,0,0,200,200,True,100.0

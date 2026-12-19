@@ -1,0 +1,5 @@
+environment,size_mib,trials,upload_success,download_success,sha256_verified,upload_latency_min_s,upload_latency_max_s,upload_latency_mean_s,upload_latency_median_s,upload_throughput_mean_mib_s,upload_throughput_median_mib_s,download_latency_min_s,download_latency_max_s,download_latency_mean_s,download_latency_median_s,download_throughput_mean_mib_s,download_throughput_median_mib_s,p95_latency_s
+local_docker_unconstrained,1,5,5,5,5,0.0321,0.0353,0.0341,0.0345,29.3577,28.9802,0.0157,0.0194,0.0168,0.0158,59.9592,63.3665,NOT MEASURED (sample size < 20)
+local_docker_unconstrained,10,5,5,5,5,0.2093,0.2179,0.2129,0.2128,46.9903,46.9863,0.0543,0.0688,0.0607,0.0585,166.2584,171.0284,NOT MEASURED (sample size < 20)
+local_docker_unconstrained,50,5,5,5,5,0.9903,1.0165,1.0025,0.996,49.8811,50.2004,0.2142,0.2634,0.227,0.219,221.5619,228.3337,NOT MEASURED (sample size < 20)
+local_docker_unconstrained,100,3,3,3,3,1.2403,1.9004,1.5278,1.4427,67.5208,69.3125,0.3558,0.373,0.3616,0.3559,276.6984,280.955,NOT MEASURED (sample size < 20)

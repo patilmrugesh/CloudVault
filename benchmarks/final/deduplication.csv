@@ -1,0 +1,5 @@
+workload,logical_bytes,new_minio_objects,new_physical_bytes,new_chunk_hash_rows,chunk_hit_rate_pct,storage_savings_pct,sha256_verified
+unique_50mib_upload,52428800,0,52940800,25,100.0,0.0,True
+exact_duplicate_50mib_upload,52428800,0,0,0,100.0,100.0,True
+partial_duplicate_50mib_13_of_25_chunks,52428800,0,25411584,12,100.0,51.53,True
+concurrent_identical_10mib_2_users,20971520,0,21155840,5,100.0,-0.88,True

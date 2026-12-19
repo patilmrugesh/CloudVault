@@ -1,0 +1,6 @@
+case,range_header,http_status,expected_status,requested_bytes,returned_bytes,chunks_decrypted,byte_exact_match,latency_ms
+within_single_chunk,bytes=0-1023,206,206,1024,1024,1,True,10.25
+across_two_chunks,bytes=2097140-2097163,206,206,24,24,2,True,8.19
+across_multiple_chunks,bytes=1048576-4194815,206,206,3146240,3146240,3,True,17.64
+suffix_range,bytes=-512,206,206,512,512,1,True,4.04
+unsatisfiable_range,bytes=99999999-,416,416,0,0,0,True,2.4

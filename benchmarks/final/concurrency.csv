@@ -1,0 +1,11 @@
+environment,operation,size_mib,concurrent_users,success_count,error_count,wall_time_s,aggregate_throughput_mib_s,per_user_throughput_mean_mib_s,latency_mean_s,peak_container_mem_mib,peak_cpu_pct,peak_jvm_heap_mib,peak_jvm_nonheap_mib
+local_docker_unconstrained,resumable_upload,10,1,1,0,0.1298,77.0182,77.4512,0.1291,582.9,0.24,163.53,118.93
+local_docker_unconstrained,streaming_download,10,1,1,0,0.054,185.1903,202.3576,0.0494,584.0,0.21,221.53,118.93
+local_docker_unconstrained,resumable_upload,10,3,3,0,0.2405,124.7586,42.1311,0.2374,584.7,0.18,294.23,118.97
+local_docker_unconstrained,streaming_download,10,3,3,0,0.125,240.0795,89.5656,0.112,599.2,0.3,295.23,118.98
+local_docker_unconstrained,resumable_upload,10,5,5,0,0.3503,142.7288,28.9792,0.3451,652.7,0.26,196.94,119.21
+local_docker_unconstrained,streaming_download,10,5,5,0,0.1937,258.1613,69.3506,0.1477,652.1,0.13,148.49,119.23
+local_docker_unconstrained,resumable_upload,50,1,1,0,0.5819,85.9325,86.0142,0.5813,655.6,0.43,333.21,119.57
+local_docker_unconstrained,streaming_download,50,1,1,0,0.2092,238.9675,262.3981,0.1906,656.1,0.43,333.21,119.58
+local_docker_unconstrained,resumable_upload,50,3,3,0,1.031,145.4832,48.7468,1.0257,652.9,33.97,308.76,119.78
+local_docker_unconstrained,streaming_download,50,3,3,0,0.5494,273.0261,110.3646,0.4639,731.8,0.14,457.44,119.81

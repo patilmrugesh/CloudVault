@@ -1,0 +1,6 @@
+workload,size_mib,concurrent_users,upload_throughput_mib_s,download_throughput_mib_s,success_rate_pct,peak_container_mem_mib,peak_cpu_pct,peak_jvm_heap_mib,peak_jvm_nonheap_mib,ygc_delta,fgc_delta,oom_killed
+idle_baseline,0,0,0,0,100.0,281.6,3.5,56.5,108.14,0,0,False
+10mib_1u,10,1,4.314,11.203,100.0,339.1,52.19,100.0,114.12,5,0,False
+10mib_3u,10,3,4.93,11.114,100.0,396.2,50.2,143.27,114.9,10,0,False
+50mib_1u,50,1,12.188,13.03,100.0,397.5,50.78,117.42,115.85,13,0,False
+50mib_3u,50,3,7.181,14.78,100.0,405.1,51.72,148.67,117.2,39,0,False

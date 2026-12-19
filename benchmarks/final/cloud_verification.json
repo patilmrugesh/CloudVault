@@ -1,0 +1,37 @@
+{
+  "timestamp": "2026-12-19T12:30:30Z",
+  "backend": "https://cloudvault-backend-7yrd.onrender.com",
+  "frontend": "https://cloudvault-mrugesh.pages.dev",
+  "warmHealth": {
+    "status": 200,
+    "body": "{\"status\":\"UP\"}",
+    "latencySeconds": 0.308
+  },
+  "coldStart": "NOT MEASURED (backend was warm during this run)",
+  "pngUploadLatencySeconds": 3.012,
+  "pngPreview": {
+    "status": 200,
+    "latencySeconds": 0.401
+  },
+  "pngAiRejectStatus": 415,
+  "pdfUploadLatencySeconds": 1.143,
+  "pdfDownload": {
+    "status": 200,
+    "latencySeconds": 0.617,
+    "sha256Verified": true
+  },
+  "pdfPreview": {
+    "status": 200,
+    "latencySeconds": 0.418
+  },
+  "aiSummary": {
+    "status": 200,
+    "latencySeconds": 2.893,
+    "preview": "## Executive Summary\n\n**Document Purpose**  \nThe CloudVault Final Benchmark Document outlines the security and retention framework for the CloudVault storage solution, focusing on encryption, deduplication, and audit log retention.\n\n**Key Takeaways**  \n- **Encryption**: Payloads are protected using "
+  },
+  "aiQuestion": {
+    "status": 200,
+    "latencySeconds": 1.094,
+    "preview": "**Audit logs are retained for 365 days.**  \nThe document states: \u201cAudit logs are retained for 365 days.\u201d\u3010Source: Page 1\u3011"
+  }
+}

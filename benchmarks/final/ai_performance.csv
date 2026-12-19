@@ -1,0 +1,7 @@
+environment,metric,value,unit,latency_ms,notes
+local_docker,private_mode_enforcement_status,403,http_status,52.94,Blocked before external inference
+local_docker,postgres_fts_explain_execution_time,0.067,ms,0.067,EXPLAIN ANALYZE websearch_to_tsquery + ts_rank_cd
+cloud_render_groq,summary_generation_e2e,200,http_status,2892.85,output_chars=895
+cloud_render_groq,qa_generation_e2e,200,http_status,1094.07,output_chars=120
+cloud_render_groq,png_unsupported_ai_status,415,http_status,NOT MEASURED,HTTP 415 UNSUPPORTED_AI_FILE_TYPE
+cloud_render_groq,ttft_and_provider_token_usage,NOT MEASURED,ms/tokens,NOT MEASURED,Spring AI Flux<ChatResponse> does not forward Groq stream usage chunks to SSE client
