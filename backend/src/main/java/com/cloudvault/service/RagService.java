@@ -1,5 +1,6 @@
 package com.cloudvault.service;
 
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -47,6 +48,7 @@ public class RagService {
     private final boolean aiEnabled;
     private final String apiKey;
     private final String modelName;
+    private final String baseUrl;
 
     public RagService(
             JdbcTemplate jdbcTemplate,
@@ -55,7 +57,8 @@ public class RagService {
             FileService fileService,
             boolean aiEnabled,
             String apiKey) {
-        this(jdbcTemplate, chatModel, ragIngestionService, fileService, aiEnabled, apiKey, "openai/gpt-oss-20b");
+        this(jdbcTemplate, chatModel, ragIngestionService, fileService, aiEnabled, apiKey,
+                "openai/gpt-oss-20b", "https://api.groq.com/openai");
     }
 
     @Autowired
@@ -66,7 +69,8 @@ public class RagService {
             FileService fileService,
             @Value("${app.ai.enabled:false}") boolean aiEnabled,
             @Value("${spring.ai.openai.api-key:disabled}") String apiKey,
-            @Value("${spring.ai.openai.chat.options.model:openai/gpt-oss-20b}") String modelName) {
+            @Value("${app.ai.model:${spring.ai.openai.chat.options.model:openai/gpt-oss-20b}}") String modelName,
+            @Value("${spring.ai.openai.base-url:https://api.groq.com/openai}") String baseUrl) {
 
         this.jdbcTemplate = jdbcTemplate;
         this.chatModel = chatModel;
@@ -74,7 +78,14 @@ public class RagService {
         this.fileService = fileService;
         this.aiEnabled = aiEnabled;
         this.apiKey = apiKey;
-        this.modelName = modelName;
+        this.modelName = (modelName == null || modelName.isBlank()) ? "openai/gpt-oss-20b" : modelName.trim();
+        this.baseUrl = baseUrl;
+    }
+
+    @PostConstruct
+    void logEffectiveAiConfiguration() {
+        log.info("AI configuration: enabled={}, baseUrl={}, model={}, chatModelPresent={}",
+                aiEnabled, baseUrl, modelName, chatModel != null);
     }
 
     private boolean isAiReady() {
